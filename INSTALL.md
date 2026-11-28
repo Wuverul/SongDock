@@ -514,7 +514,7 @@ The dock re-downloads the music for its cache by itself.
 
 ## Updating
 
-From 0.7.2 on, the dock updates itself: DOCK READY shows the new version and its install
+The dock updates itself: DOCK READY shows the new version and its install
 time, 4 hours ahead, and it installs once no player is connected and nothing is running.
 Only releases signed by the project install. To only be told about them, set
 `sync.auto_update = false` in the settings. Your settings, cache and the record of
