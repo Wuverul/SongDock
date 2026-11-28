@@ -32,7 +32,8 @@ player overnight. An e-ink screen shows whether it's safe to unplug.
 ## Scope
 
 - **In scope:** the dock (Pi) and the player-side sync.
-- **Out of scope:** the Navidrome server, music discovery, and the purge rules.
+- **Out of scope:** the music server (Navidrome until 2026-11-25; **Aurral** since,
+  `server.type = "subsonic"`), music discovery, and the purge rules.
   The server is a separate project run by the server owner. The dock only reads
   playlists, reports plays, and marks keepers through the Subsonic API.
 - Discovery tracks are held on the server for 1–2 months, so the dock has time
@@ -76,13 +77,13 @@ player overnight. An e-ink screen shows whether it's safe to unplug.
   panel. All three need only the bundled `epdconfig.py` functions. Image must be rotated **270°** (confirmed on hardware). SPI is
   enabled.
 - **Network:** the Pi has a fixed IP. It needs SSH from the development machine and a route to the Navidrome server.
-- **Player now:** iPod Nano 4th gen, **stock firmware** (Rockbox doesn't
+- **Players:** iPod Nano 4th gen, **stock firmware** (Rockbox doesn't
   support it). 16GB. Plays AAC/MP3/ALAC, **not FLAC**. The dock converts to
-  **MP3 (LAME V0)** for it (decided 2026-10-16; see Notes).
-- **Player later:** possibly a modded iPod (e.g. a Classic with 512 GB of
-  flash), **still on stock firmware**: the user prefers the stock UI, so a
-  Rockbox conversion is unlikely (decided 2026-10-16). Plan for players whose
-  storage exceeds the Pi's (see "Resilience without a mirror").
+  **MP3 (LAME V0)** for it (decided 2026-10-16; see Notes). **Since 2026-11-02 also
+  an iPod Classic 7th gen** flash-modded to ~460 GB, **still on stock firmware**
+  (the user prefers the stock UI, so a Rockbox conversion is unlikely; decided
+  2026-10-16): storage beyond the Pi's (see "Resilience without a mirror"). Details
+  in CLAUDE.local.md.
 - **Connection:** Pi "USB" port → micro-USB OTG adapter → USB-A to 30-pin
   cable. The Pi powers and charges the iPod.
 
@@ -133,10 +134,10 @@ on a Pi Zero 2 W), never by Finder/iTunes: Finder replaces the whole iTunesDB,
 wiping the dock's tracks and IDs. Keep the SD card (64GB; 57G root filesystem) under ~80% full.
 
 **Targets** (`[sync] targets` in config): `"starred"` (starred songs; starred
-albums expand to their tracks) and/or `"playlist:<name>"`. Currently
-`["starred", "playlist:Mel Test"]`: Mel Test stands in for an explicit "sync to
-iPod" playlist. Dynamic playlists from the service come later, as more
-`playlist:` targets. A song in several targets is stored and copied once
+albums expand to their tracks) and/or `"playlist:<name>"`. On the user's dock
+(2026-11-28): `targets = ["starred"]`, with 36 playlists synced by their `#ipod` tag
+(Aurral Flows, Top Songs, Chillhop seasons...) and no Favorites playlist
+(`favorites_playlist = ""`). A song in several targets is stored and copied once
 (keyed by Navidrome song ID, which is the same via every endpoint; every
 cached track also has a MusicBrainz recording ID, none shared). Playlists are
 found by name, remembered by ID (renames survive); a playlist that can't be
@@ -150,7 +151,7 @@ Navidrome returns it from getPlaylists/getPlaylist). Config `playlist:`
 entries remain for playlists the user can't edit (e.g. service-owned dynamic
 ones); a playlist both tagged and configured counts once. If the server lists
 no playlists at all but some were tagged last run, the run stops without
-pruning. Currently: `targets = ["starred"]` + Mel Test via its `#iPod` tag.
+pruning.
 **Tags in names (user, 2026-11-25, for Aurral, whose web UI can't edit comments):**
 `#ipod`, `#lossless` and `#singles` count in a playlist's name as in its comment
 (`playlist_has_tag`). The dock's tags come off the name on the player and in the plan's
@@ -222,10 +223,16 @@ description (API only) and sends it back when set.
   setting needs a line in the example** (the test fails otherwise).
 - Use Subsonic **token auth** (salted hash), not the plaintext password.
 - Never commit credentials. See `.gitignore` and `config.example.toml`.
-- The dock signs in as the user's own Navidrome account, because play counts
-  are per user.
+- The dock signs in as the user's own account on the music server, because play
+  counts are per user.
 
 ## Files
+
+**Folder READMEs (user, 2026-11-28):** every folder (`songdock/` and each of its
+folders, `pi/`, `scripts/`, `tests/`, `docs/`, `vendor/`, `.github/workflows/`) has a
+README.md describing each file: what it does, how it works, its main functions.
+**Keep them in step**: a new file, or a function whose role changes, gets its line there
+in the same change.
 
 **Layout (user, 2026-10-31):** code is in `songdock/<core|jobs|players|music|screen|report|setup>/`,
 tools in `scripts/` (`scripts/deploy.sh`, `scripts/make_release.sh`, `scripts/check_personal.sh`,
@@ -336,7 +343,7 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   after the previous run ends (`OnUnitInactiveSec`); only redraws/rewrites the
   manifest when something changed; it
   first waits for any running `musicdock-sync@*`, since the iPod comes first; runs as the login user at nice 19). Starred songs + starred
-  albums' tracks → `cache/tracks/<id>.<ext>` (stock iPod: FLAC etc. → AAC;
+  albums' tracks → `cache/tracks/<id>.<ext>` (stock iPod: FLAC etc. → MP3 V0;
   MP3/AAC/ALAC kept), prunes unstarred, writes `cache/manifest.json` (the sync
   plan the sync applies): each track's `sources` (targets it came from) and
   `encoding`, plus `playlists` (id, name, ordered `song_ids`; no `changed`:
@@ -376,7 +383,7 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
 - `dock_record.py`: the SQLite record (`/var/lib/musicdock/dock.db`; players,
   tracks, pending_plays, playlists). `dock_plays.py`: upload queued plays
   (batches of 25; leave the queue only on server confirmation). Both the sync
-  and the hourly prepare job send queued plays.
+  and every prepare check send queued plays.
 - `ipod_handler.py`: stock-iPod handler (pygpod). Snapshot + queue plays,
   SysInfo recovery, backup/restore (on the Pi under `backups/<GUID>/`, last 3),
   reconcile, apply the staged plan, playlists, `sync_player` session. A copy of
@@ -1595,7 +1602,7 @@ acceptable; a normal sync over ~50 GB is unlikely but must work.
   time, with no time zone.
 - **Pending plays:** the queue lives on the Pi (e.g. a JSON-lines file in
   `/var/lib/musicdock/`, one entry per play with the Navidrome song ID and
-  time). The sync uploads it when it can; the hourly prepare job also flushes
+  time). The sync uploads it when it can; every prepare check also flushes
   it whenever Navidrome is reachable, so plays don't wait for the next dock.
   The final screen says how many plays are still queued. Mapping an iPod
   track to its Navidrome ID needs a record kept when the dock adds the track

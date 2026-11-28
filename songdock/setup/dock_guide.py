@@ -259,7 +259,8 @@ Only the names here change.
 
 An album with no genre in its files, and no other songs by its artist to go
 by, gets its genre from MusicBrainz, or else Deezer (only song IDs are sent).
-Albums neither knows are under "Other".
+Albums neither knows take the genre of a synced playlist that's mostly one
+style, or are under "Other".
   GenreLookup=no  don't ask; such albums stay under "Other"
 
 A song you rate 4 or 5 stars on a stock iPod gets favorited on the server, once.

@@ -304,9 +304,17 @@ sync.singles_album_min = 4                 # one-song albums before "<Artist> Si
 ```
 
 **Genres:** the iPod's Genres menu sorts every song into one of a built-in
-list of groups (Electronic, Hip-Hop, Soundtracks...). To make your own, copy
-the list from `genres.example.toml` (in `/opt/songdock/app/`) to the end of
-your settings file and edit it; the file explains how.
+list of groups (Electronic, Hip-Hop, Soundtracks...), a whole album in one. A tag
+only one or two albums carry doesn't become a genre of its own; such albums take
+their artist's genre, one looked up online, or that of a playlist that's mostly one
+style. To make your own list, copy it from `genres.example.toml` (in
+`/opt/songdock/app/`) to the end of your settings file and edit it; the file
+explains the rules (by tag, artist, album or playlist name). To see what a list
+does to your library before the next sync:
+
+```sh
+/opt/songdock/venv/bin/python /opt/songdock/app/songdock/jobs/dock_prepare.py --genres
+```
 
 **Moving the dock to another Wi-Fi network:** put a file named **`wifi.txt`**
 in the iPod's top folder (next to `MediaDock.txt`):
@@ -467,8 +475,8 @@ are worth a copy. `scripts/backup_dock.sh` (in the download) copies them to a Ma
 Linux computer over SSH: a few MB, no music.
 
 ```sh
-scripts/backup_dock.sh pi@songdock.local              # one backup now
-scripts/backup_dock.sh --install pi@songdock.local    # every day at noon (macOS)
+scripts/backup_dock.sh yourname@musicdock.local              # one backup now
+scripts/backup_dock.sh --install yourname@musicdock.local    # every day at noon (macOS)
 ```
 
 Backups go to `~/SongDock-backups`, newest 30 kept. They include your server password,
@@ -487,8 +495,7 @@ From 0.7.2 on, the dock updates itself: DOCK READY shows the new version and its
 time, 4 hours ahead, and it installs once no player is connected and nothing is running.
 Only releases signed by the project install. To only be told about them, set
 `sync.auto_update = false` in the settings. Your settings, cache and the record of
-what's on your iPod are kept. Automatic updates are new and haven't yet run for real, so
-check `musicdock-status` after one.
+what's on your iPod are kept. `musicdock-status` reports how the last update went.
 
 To update by hand, unplug the iPod and run this on the Pi, with the newest version:
 
@@ -510,6 +517,7 @@ sudo rm /etc/udev/rules.d/99-musicdock.rules \
         /etc/systemd/journald.conf.d/50-musicdock-persistent.conf \
         /etc/tmpfiles.d/musicdock.conf \
         /etc/NetworkManager/dispatcher.d/90-musicdock-wifi \
+        /etc/NetworkManager/conf.d/50-songdock-wifi-powersave.conf \
         /usr/local/bin/musicdock-status /usr/local/bin/musicdock-players
 sudo systemctl daemon-reload
 rm -rf ~/musicdock ~/.config/musicdock

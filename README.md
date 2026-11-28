@@ -161,6 +161,13 @@ Everything here changes only what's on the player, unless it says otherwise.
   `SinglesAlbum=` in a `DockSetup.txt`) sets how many singles it takes, 0 turns it
   off; `singles_max_tracks` (or `SinglesTracks=`) also counts untagged releases of
   different songs up to that many tracks (default 1).
+- **A short Genres menu:** songs carry several genre tags, and the iPod would list every
+  combination. Instead each song goes in one group from a list (Electronic, Hip-Hop,
+  Soundtracks...: 26 groups, with over 300 styles filed under them), and a
+  whole album in one. Tags only one or two albums carry don't become genres of their own:
+  such albums take their artist's genre, one looked up on MusicBrainz or Deezer, or that of
+  a playlist that's mostly one style. To make your own list (new groups, rules by artist,
+  album or playlist name), see [`genres.example.toml`](genres.example.toml).
 - **Ratings become favorites (this one does change the server):** rate a song 4 or 5
   stars on a stock iPod and the next sync favorites it, once, so it stays on the iPod
   after leaving its playlists. It only ever adds a favorite: lowering a rating changes
@@ -360,7 +367,7 @@ waiting to be sent stay queued.
 There's no need to reinstall Raspberry Pi OS or set anything up again.
 
 **Automatic updates** are on by default from 0.7.2; on anything older, install by hand
-as above once. A real automatic update hasn't been tried yet (see "Known limitations"). The dock checks GitHub once a day. A newer release
+as above once. The dock checks GitHub once a day. A newer release
 shows on DOCK READY with its install time, 4 hours ahead ("Update 0.8.0 at 3:15
 PM"). At that time, or later if needed, it installs once no player is connected
 and no sync or prepare run is going. A player left docked holds the update back
@@ -370,6 +377,9 @@ key, and goes back to the old version if the install fails, which
 `AutoUpdate=no` in a `DockSetup.txt`, announces releases without installing them.
 
 ## What's in this repository
+
+Each folder has a README describing its files: what each does and how it works
+(start with [`songdock/README.md`](songdock/README.md)).
 
 | Folder | What's there |
 |---|---|
@@ -464,11 +474,11 @@ below is either untested on hardware or not built.
   repaired and carried on, but pulling one mid-swap and cutting the dock's power
   mid-sync haven't been tried. Wait for SAFE TO REMOVE.
 - **Written but not yet tried on real hardware:** `make_room` on
-  a full player; a sync stopped by safe hours; `Keep.m3u8` on a real Rockbox
-  player; a favorite from On-The-Go or a rating sent to Aurral; a playlist saved
-  from On-The-Go; the SD card warning on a failing card; the rescan guard on a
-  real rescan. (PLAYER FULL, an automatic update and plays waiting while the
-  server was down have now run on a real dock.)
+  a full player; `Keep.m3u8` on a real Rockbox player; a favorite from On-The-Go
+  or a rating sent to Aurral; a playlist saved from On-The-Go; the SD card warning
+  on a failing card; the rescan guard on a real rescan. (PLAYER FULL, an automatic
+  update, a sync stopped by safe hours and plays waiting while the server was down
+  have now run on a real dock.)
 - **Restart the iPod once after its album art is converted.** The dock
   stores one cover per album rather than one per song (about 12 times
   less space). The first sync after updating converts the art already on
