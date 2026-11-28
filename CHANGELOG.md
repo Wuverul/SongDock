@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
+
+A server that can't return some of its music no longer freezes the dock or takes songs off the iPod.
+
+**To update:** docks on 0.7.2 or later install this by themselves; from an older version, install it by hand as in the README ("Updating"). Your settings, cache and the record of what's on your players are kept.
 
 - **A playlist the server can't read is kept as it was, not emptied.** Seen on Aurral after a permissions change: the library could be browsed but no music played or downloaded, and one playlist listed 30 songs while returning none. The dock held back every change for a day because of it and would then have taken the playlist's songs off the iPod. Now such a playlist keeps its last known songs, on the iPod and in the dock's cache, until it can be read again, and every other change goes ahead. `musicdock-status` names it. A whole library that seems to vanish (a server rescanning) is still held back as before.
 
