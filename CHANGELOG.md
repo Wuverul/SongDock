@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fewer one-song genres on the iPod.** A tag none of your genre groups matches becomes its own genre only if at least 3 albums carry it; otherwise the song takes its artist's genre, then a genre looked up online, then the genre of a playlist that's mostly one style, and only then "Other". Tags that say nothing ("Music", "Needs Organising") are ignored.
+- **`playlist:` genre rules**, like `album:`: `"playlist:dnb"` files the songs of any synced playlist with "dnb" in its name under that group, for playlists of remixes still tagged as the originals. A group name can also be listed twice, to catch a broad tag (e.g. "alternative") at a lower priority.
+- **Tags in other alphabets or with accents match.** "Électronique", "Электронная музыка" and artists written in kanji were ignored by every rule.
+- **The built-in list files more tags:** UK garage, 2-step, bassline and darksynth under Electronic, drumstep under DnB, a cappella and Vocaloid under Pop, "Singer & Songwriter" under Folk, a bare "Alternative" under Indie Pop. EDM tagged "country pop" (Avicii) no longer lands in Country, and comedy songs tagged rock or pop no longer land in Spoken Word.
+
 ## 0.8.1
 
 A server that can't return some of its music no longer freezes the dock or takes songs off the iPod.

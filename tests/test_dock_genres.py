@@ -120,8 +120,9 @@ class MatchTests(unittest.TestCase):
 
     def test_unmatched_goes_to_other_or_first_tag(self):
         self.assertEqual(genres([song("a", "jazz fusion")], groups=[]), {"a": "Other"})
-        self.assertEqual(genres([song("a", "drum and bass", "x")], groups=[], unmatched=""),
-                         {"a": "Drum and Bass"})
+        three = [song(f"a{i}", "drum and bass", "x", album=str(i)) for i in range(3)]
+        self.assertEqual(set(genres(three, groups=[], unmatched="").values()),
+                         {"Drum and Bass"})
         self.assertEqual(genres([song("a")], groups=[], unmatched=""), {"a": "Other"})
 
     def test_album_name_match_beats_later_groups(self):
@@ -134,10 +135,96 @@ class MatchTests(unittest.TestCase):
     def test_unmatched_takes_the_tag_most_albums_carry(self):
         songs = [song("a", "zydeco", "polka", album="1"),
                  song("b", "polka", album="2"), song("c", "polka", album="3"),
-                 song("d", "zydeco", album="4")]
+                 song("d", "zydeco", album="4"), song("e", "zydeco", album="5"),
+                 song("f", "polka", album="6")]
         out = genres(songs, groups=[], unmatched="")
-        self.assertEqual(out["a"], "Polka")                    # 3 albums beat 2
+        self.assertEqual(out["a"], "Polka")                    # 4 albums beat 3
         self.assertEqual(out["d"], "Zydeco")
+
+    def test_a_tag_on_fewer_than_three_albums_is_no_genre(self):
+        # 2026-11-28: 16 genres on the iPod held one album each ("2-step", "Vocaloid")
+        songs = [song("a", "2-step", album="1", artist="ATW"),
+                 song("b", "house", album="2", artist="ATW"),
+                 song("c", "vocaloid", album="3", artist="Dixie Flatline"),
+                 song("d", "zydeco", album="4", artist="P"),
+                 song("e", "zydeco", album="5", artist="Q")]
+        out = genres(songs, groups=[{"name": "House", "match": ["house"]}], unmatched="")
+        self.assertEqual(out, {"a": "House",                   # takes its artist's genre
+                               "b": "House", "c": "Other", "d": "Other", "e": "Other"})
+
+    def test_junk_tags_count_as_none(self):
+        self.assertEqual(g.song_tags({"genres": [{"name": "Music"}, {"name": "Pop"},
+                                                 {"name": "Needs Organising"}]}), ["Pop"])
+        out = genres([song("a", "Music", album="1", artist="X"),
+                      song("b", "rock", album="2", artist="X")], unmatched="")
+        self.assertEqual(out, {"a": "Rock", "b": "Rock"})
+
+    def test_accents_and_other_alphabets_match(self):
+        groups = [{"name": "Soundtracks", "match": ["artist:植松伸夫"]},
+                  {"name": "Electronic", "match": ["electronique",
+                                                   "электронная"]}]
+        out = g.assign([song("a", "Électronique", album="1"),
+                        song("b", "Электронная музыка", album="2"),
+                        song("c", "Classical", album="3", artist="植松伸夫"),
+                        song("d", "jazz", album="4", artist="菅野よう子")],
+                       groups, "Other")
+        # d: another all-kanji artist is not the same artist (until 2026-11-28 both
+        # were " ", so an artist: rule caught every one of them)
+        self.assertEqual(out, {"a": "Electronic", "b": "Electronic", "c": "Soundtracks",
+                               "d": "Other"})
+
+    def test_playlist_rule(self):
+        # 2026-11-28: "Reggae DnB / Jungle" holds jungle remixes tagged as the originals
+        groups = [{"name": "DnB", "match": ["drum and bass", "playlist:dnb"]},
+                  {"name": "Reggae", "match": ["reggae"]}]
+        songs = [song("a", "reggae", "dancehall", album="1"),
+                 song("b", "reggae", album="2")]
+        out = g.assign(songs, groups, "", playlists={"Reggae DnB /Jungle": ["a"]})
+        self.assertEqual(out, {"a": "DnB", "b": "Reggae"})
+
+    def test_a_name_listed_twice_counts_once_per_album(self):
+        groups = [{"name": "Indie Pop", "match": ["indie pop"]},
+                  {"name": "Rock", "match": ["rock"]},
+                  {"name": "Indie Pop", "match": ["alternative"]}]
+        out = g.assign([song("a", "alternative", album="1"), song("b", "indie pop", album="1"),
+                        song("c", "rock", album="1"), song("d", "alternative rock", album="2")],
+                       groups, "")
+        self.assertEqual(out, {"a": "Indie Pop", "b": "Indie Pop", "c": "Indie Pop",
+                               "d": "Rock"})
+
+    def test_untagged_album_takes_a_one_genre_playlists_genre(self):
+        songs = [song(f"e{i}", "house", album=f"e{i}", artist=f"E{i}") for i in range(5)]
+        songs += [song("m1", "rock", album="m1", artist="M1"),
+                  song("m2", "pop", album="m2", artist="M2"),
+                  song("m3", "folk", album="m3", artist="M3"),
+                  song("m4", "jazz", album="m4", artist="M4"),
+                  song("m5", "house", album="m5", artist="M5")]
+        songs += [song("x", album="x", artist="Untagged"),
+                  song("y", album="y", artist="Untagged Too")]
+        lists = {"EDM Nostalgia": [f"e{i}" for i in range(5)] + ["x"],
+                 "Top Songs": ["m1", "m2", "m3", "m4", "m5", "y"]}
+        out = genres(songs, unmatched="")
+        self.assertEqual((out["x"], out["y"]), ("Other", "Other"))
+        out = g.assign(songs, g.DEFAULT_GROUPS, "", playlists=lists)
+        self.assertEqual(out["x"], "Electronic")          # 5 of 5: one genre
+        self.assertEqual(out["y"], "Other")               # a mix: no genre to lend
+
+    def test_default_list_files_the_one_offs_seen_on_the_dock(self):
+        # 2026-11-28, tags as the server sends them
+        cases = {"2-step": "Electronic", "Uk Garage": "Electronic",
+                 "drumstep": "DnB", "darksynth": "Electronic",
+                 "Électronique": "Electronic", "Acapella": "Pop", "Vocaloid": "Pop",
+                 "Singer & Songwriter": "Folk", "Alternative": "Indie Pop",
+                 "Alternative Rock": "Rock"}
+        songs = [song(str(i), t, album=str(i)) for i, t in enumerate(cases)]
+        out = genres(songs, unmatched="")
+        self.assertEqual({t: out[str(i)] for i, t in enumerate(cases)}, cases)
+        out = genres([song("avicii", "electronic", "country pop", "house", album="t"),
+                      song("cody", "Country", album="c"),
+                      song("ken", "rock", "comedy", "pop", album="k"),
+                      song("standup", "comedy", album="s")])
+        self.assertEqual(out, {"avicii": "Electronic", "cody": "Country", "ken": "Rock",
+                               "standup": "Spoken Word"})
 
     def test_list_comes_before_counting(self):
         songs = [song("a", "polka", "rock", album="1")] + \

@@ -11,12 +11,16 @@
 # Order is priority: a song goes in the FIRST group with a keyword matching
 # any of its tags. Keywords match whole words, ignoring case and punctuation
 # ("rock" matches "alternative rock"; "pop" doesn't match "electropop").
-# "release:live" matches the album's release type in Navidrome, and
-# "album:chillhop" words in the album's name. "artist:Gorillaz" puts an artist
+# "release:live" matches the album's release type in Navidrome,
+# "album:chillhop" words in the album's name, and "playlist:dnb" words in the
+# name of a synced playlist holding the song. "artist:Gorillaz" puts an artist
 # in that group whatever its tags (ahead of every tag keyword); "not:house" keeps
-# songs with that tag out of the group (its own artist: rules too). An album with
-# no tags takes the genre its artist's other songs got. Then each album takes the
-# group most of its songs got. To see what your list does to your library:
+# songs with that tag out of the group (its own artist: rules too). A name may be
+# listed twice, to catch a broad tag at a lower priority (see the last group).
+# Then each album takes the group most of its songs got. A tag no group matches
+# becomes its own genre only if 3 or more albums carry it; songs without one (or
+# with no tags) take their artist's genre, else MusicBrainz's or Deezer's, else
+# that of a playlist mostly of one genre, else "Other". To see what your list does to your library:
 #   /opt/songdock/venv/bin/python /opt/songdock/app/songdock/jobs/dock_prepare.py --genres
 
 [genres]
@@ -43,7 +47,7 @@ match = ["children", "kids", "nursery", "lullaby"]
 [[genres.groups]]
 name = "Spoken Word"
 match = ["spoken word", "comedy", "audiobook", "podcast", "poetry",
-         "speech", "non music"]
+         "speech", "non music", "not:rock", "not:pop"]
 
 [[genres.groups]]
 name = "Chiptune"
@@ -57,7 +61,7 @@ match = ["breakcore", "dariacore", "digital hardcore", "speedcore",
 [[genres.groups]]
 name = "DnB"
 match = ["drum and bass", "drum n bass", "dnb", "jungle", "liquid funk",
-         "neurofunk"]
+         "neurofunk", "drumstep"]
 
 [[genres.groups]]
 name = "Lofi / Chill"
@@ -83,11 +87,12 @@ match = ["metal", "metalcore", "deathcore", "grindcore", "djent"]
 
 [[genres.groups]]
 name = "Country"
-match = ["country", "bluegrass", "americana", "honky tonk"]
+match = ["country", "bluegrass", "americana", "honky tonk",
+         "not:house", "not:edm", "not:electronic"]
 
 [[genres.groups]]
 name = "Folk"
-match = ["folk", "singer songwriter", "acoustic"]
+match = ["folk", "singer songwriter", "singer and songwriter", "acoustic"]
 
 [[genres.groups]]
 name = "Rock"
@@ -99,11 +104,14 @@ name = "Electronic"
 match = ["electronic", "electronica", "edm", "house", "techno", "trance",
          "dubstep", "brostep", "riddim", "electro", "complextro",
          "breaks", "dance", "rave", "eurodance", "hardcore", "footwork",
-         "synthwave", "future bass", "idm"]
+         "synthwave", "future bass", "idm", "uk garage", "2 step",
+         "bassline", "speed garage", "darksynth", "electronique",
+         "elektronische", "электронная"]
 
 [[genres.groups]]
 name = "Pop"
-match = ["pop", "electropop", "hyperpop"]
+match = ["pop", "electropop", "hyperpop", "acapella", "a cappella",
+         "vocaloid"]
 
 [[genres.groups]]
 name = "R&B / Soul"
@@ -139,3 +147,7 @@ match = ["gospel", "christian", "worship"]
 [[genres.groups]]
 name = "World"
 match = ["world", "afrobeat", "afrobeats", "celtic", "flamenco"]
+
+[[genres.groups]]                  # last: "alternative rock" etc. find their
+name = "Indie Pop"                 # own group first; a bare "Alternative"
+match = ["alternative"]            # is mostly indie pop

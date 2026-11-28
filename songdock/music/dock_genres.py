@@ -29,19 +29,38 @@ How a song's group is chosen:
     own "artist:" rules (user, 2026-11-11: Electronic's "artist:Snail's House" with
     "not:kawaii future bass", so his kawaii future bass albums reach that group and
     the rest stay in Electronic); another group's "artist:" rule still wins.
+  * "playlist:<words>" matches words in the name of a synced playlist holding the
+    song (user, 2026-11-28: "Reggae DnB / Jungle" holds jungle remixes still tagged
+    as their originals - reggae, afrobeats, soul - so "playlist:dnb" files them
+    under DnB). Like "album:", it ranks with the tag rules, in list order.
+  * A name may be listed twice: the second entry catches broad tags at a lower
+    priority (2026-11-28: "alternative" in a second Indie Pop below Rock, so
+    "alternative rock" still goes to Rock). An album's votes count by name.
+  * Tags are compared without accents and keep every alphabet: "Électronique",
+    "Электронная музыка", an artist in kanji (until 2026-11-28 only a-z and 0-9
+    counted, so those matched nothing, and every all-kanji artist was one artist).
+    Tags that say nothing about the music ("Music", "Needs Organising": `JUNK_TAGS`)
+    are ignored, as if the song had none.
   * No match: the song's tag that the most synced albums carry (ties: the
-    song's first tag), or "Other" if it has no tags. The list always comes
-    first; counting only names what the list doesn't cover (user,
+    song's first tag), but only if at least MIN_TAG_ALBUMS albums carry it
+    (user, 2026-11-28: 16 genres on the iPod held one album each, e.g. "2-step",
+    "Vocaloid", "Uk Garage"). A rarer tag counts as no tag. The list always
+    comes first; counting only names what the list doesn't cover (user,
     2026-10-19). `unmatched = "<name>"` puts all of these under one name.
 Then every song of an album gets the group most of its songs got (ties go
 to the group listed first; a matched group beats `unmatched`), so an album
-never splits across genres. An album with no tags at all (and no "artist:" or
-"album:" rule for it) takes the genre most of its artist's tagged songs got
-(user, 2026-11-11: 50 albums with no tags sat in "Other"; half were by artists
-tagged elsewhere in the library). Otherwise it stays "Other".
+never splits across genres. An album with no usable tags (and no "artist:",
+"album:" or "playlist:" rule for it) takes the genre most of its artist's tagged
+songs got (user, 2026-11-11: 50 albums with no tags sat in "Other"; half were by
+artists tagged elsewhere in the library), else genres looked up outside
+(dock_lookup), else the genre most songs of a playlist holding it got, when
+that playlist is mostly one genre (PLAYLIST_SHARE of at least PLAYLIST_MIN placed
+songs; 2026-11-28: "2008-2014 EDM Nostalgia" held 15 untagged songs, while
+"Your Top Songs 2016" is a mix and places nothing). Otherwise it stays "Other".
 """
 
 import re
+import unicodedata
 from collections import Counter
 
 # The default list (config.example.toml carries the same; a test keeps them
@@ -57,14 +76,16 @@ DEFAULT_GROUPS = [
                                       "video game music", "musical", "show tunes"]},
     {"name": "Holiday", "match": ["christmas", "holiday", "xmas"]},
     {"name": "Children's", "match": ["children", "kids", "nursery", "lullaby"]},
+    # Not comedy songs (tagged rock or pop too): those go by their sound (2026-11-28).
     {"name": "Spoken Word", "match": ["spoken word", "comedy", "audiobook", "podcast",
-                                      "poetry", "speech", "non music"]},
+                                      "poetry", "speech", "non music", "not:rock",
+                                      "not:pop"]},
     # The user's groups.
     {"name": "Chiptune", "match": ["chiptune", "chipstep", "bitpop", "8 bit"]},
     {"name": "Breakcore", "match": ["breakcore", "dariacore", "digital hardcore",
                                     "speedcore", "mashcore"]},
     {"name": "DnB", "match": ["drum and bass", "drum n bass", "dnb", "jungle",
-                              "liquid funk", "neurofunk"]},
+                              "liquid funk", "neurofunk", "drumstep"]},
     # Not "lo-fi" alone: it's also a sound (indie rock, future bass), which put San Holo
     # and Message to Bears here (user, 2026-11-10); "lo-fi hip hop" is the genre.
     {"name": "Lofi / Chill", "match": ["album:chillhop", "album:lofi", "album:lo fi",
@@ -77,16 +98,22 @@ DEFAULT_GROUPS = [
                                     "indietronica", "art pop", "alternative pop"]},
     # General categories.
     {"name": "Metal", "match": ["metal", "metalcore", "deathcore", "grindcore", "djent"]},
-    {"name": "Country", "match": ["country", "bluegrass", "americana", "honky tonk"]},
-    {"name": "Folk", "match": ["folk", "singer songwriter", "acoustic"]},
+    # Not EDM tagged "country pop" too (2026-11-28: Avicii's "True").
+    {"name": "Country", "match": ["country", "bluegrass", "americana", "honky tonk",
+                                  "not:house", "not:edm", "not:electronic"]},
+    {"name": "Folk", "match": ["folk", "singer songwriter", "singer and songwriter",
+                               "acoustic"]},
     {"name": "Rock", "match": ["rock", "punk", "grunge", "emo", "post hardcore",
                                "screamo", "shoegaze"]},
     {"name": "Electronic", "match": ["electronic", "electronica", "edm", "house", "techno",
                                      "trance", "dubstep", "brostep", "riddim", "electro",
                                      "complextro", "breaks", "dance", "rave", "eurodance",
                                      "hardcore", "footwork", "synthwave", "future bass",
-                                     "idm"]},
-    {"name": "Pop", "match": ["pop", "electropop", "hyperpop"]},
+                                     "idm", "uk garage", "2 step", "bassline",
+                                     "speed garage", "darksynth", "electronique",
+                                     "elektronische", "электронная"]},
+    {"name": "Pop", "match": ["pop", "electropop", "hyperpop", "acapella", "a cappella",
+                              "vocaloid"]},
     {"name": "R&B / Soul", "match": ["r&b", "rnb", "rhythm and blues", "soul", "funk",
                                      "motown", "disco"]},
     {"name": "Jazz", "match": ["jazz", "bebop", "swing", "big band", "bossa nova"]},
@@ -98,6 +125,9 @@ DEFAULT_GROUPS = [
                                 "samba", "tango"]},
     {"name": "Gospel & Christian", "match": ["gospel", "christian", "worship"]},
     {"name": "World", "match": ["world", "afrobeat", "afrobeats", "celtic", "flamenco"]},
+    # Last, so "alternative rock", "alternative r&b" etc. go to their own group first:
+    # a bare "Alternative" (Deezer's broad genre) is mostly indie pop (2026-11-28).
+    {"name": "Indie Pop", "match": ["alternative"]},
 ]
 # Songs no group matches take their tag most common across the library (by
 # albums); "Other" only if they have no tags. A fixed name can be set instead.
@@ -107,14 +137,25 @@ RELEASE = "release:"
 ALBUM = "album:"
 ARTIST = "artist:"
 NOT = "not:"
+PLAYLIST = "playlist:"
+MIN_TAG_ALBUMS = 3        # albums a tag no group matches needs to be its own genre
+PLAYLIST_MIN = 5          # placed songs a playlist needs to lend its genre
+PLAYLIST_SHARE = 0.6      # ... and the share of them in one genre
+# Tags that say nothing about the music (normalized): ignored. Seen on the user's
+# server 2026-11-28: "Music", "Needs Organising", "Entertainment".
+JUNK_TAGS = {"music", "needs organising", "needs organizing", "other", "others",
+             "unknown", "genre", "misc", "miscellaneous", "entertainment", "none",
+             "various", "uncategorized", "uncategorised", "untagged"}
 SMALL_WORDS = {"and", "n", "of", "the", "a"}
 
 
 def normalize(text):
-    """Lower case, "&" as "and", punctuation as spaces: "Drum & Bass" ->
-    " drum and bass " (padded, so whole words can be found with `in`)."""
-    text = (text or "").lower().replace("&", " and ")
-    return " " + " ".join(re.findall(r"[a-z0-9]+", text)) + " "
+    """Lower case, "&" as "and", accents off, punctuation as spaces: "Drum & Bass"
+    -> " drum and bass ", "Électronique" -> " electronique " (padded, so whole
+    words can be found with `in`). Letters of every alphabet are kept."""
+    text = unicodedata.normalize("NFKD", (text or "").casefold().replace("&", " and "))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " " + " ".join(re.findall(r"[^\W_]+", text)) + " "
 
 
 def song_tags(song):
@@ -123,7 +164,8 @@ def song_tags(song):
     names = [g.get("name") for g in song.get("genres") or [] if isinstance(g, dict)]
     if not names and song.get("genre"):
         names = song["genre"].split(";")
-    return [n.strip() for n in names if n and n.strip()]
+    return [n.strip() for n in names
+            if n and n.strip() and normalize(n).strip() not in JUNK_TAGS]
 
 
 def release_types(album):
@@ -165,12 +207,14 @@ def tidy(tag):
 def compile_groups(groups):
     """[(name, [normalized tag keywords], {release types}, [normalized
     album-name keywords], {normalized artist names}, [normalized excluded tag
-    keywords])], in order."""
+    keywords], [normalized playlist-name keywords])], in order."""
     out = []
     for g in groups:
-        words, types, album_words, artists, nots = [], set(), [], set(), []
+        words, types, album_words, artists, nots, lists = [], set(), [], set(), [], []
         for kw in g["match"]:
-            if kw.lower().startswith(NOT):
+            if kw.lower().startswith(PLAYLIST):
+                lists.append(normalize(kw[len(PLAYLIST):]))
+            elif kw.lower().startswith(NOT):
                 nots.append(normalize(kw[len(NOT):]))
             elif kw.lower().startswith(ARTIST):
                 artists.add(normalize(kw[len(ARTIST):]))
@@ -180,7 +224,7 @@ def compile_groups(groups):
                 album_words.append(normalize(kw[len(ALBUM):]))
             else:
                 words.append(normalize(kw))
-        out.append((g["name"], words, types, album_words, artists, nots))
+        out.append((g["name"], words, types, album_words, artists, nots, lists))
     return out
 
 
@@ -188,19 +232,22 @@ def uses_release_types(groups):
     return any(kw.lower().startswith(RELEASE) for g in groups for kw in g["match"])
 
 
-def song_group(tags, types, compiled, album="", artists=()):
+def song_group(tags, types, compiled, album="", artists=(), playlists=()):
     """(rank, group name) for one song; rank = len(compiled) if no match.
-    artists: the song's artist names (artist, album artist)."""
-    names = {normalize(a) for a in artists if a}
+    artists: the song's artist names (artist, album artist). playlists: names of
+    the synced playlists holding it."""
+    names = {normalize(a) for a in artists if a and normalize(a).strip()}
     norm = [normalize(t) for t in tags]
     for rank, group in enumerate(compiled):
         if group[4] & names and not any(w in t for w in group[5] for t in norm):
             return rank, group[0]
     album = normalize(album)
-    for rank, (name, words, rtypes, album_words, _, nots) in enumerate(compiled):
+    lists = [normalize(p) for p in playlists]
+    for rank, (name, words, rtypes, album_words, _, nots, list_words) in enumerate(compiled):
         if any(w in t for w in nots for t in norm):
             continue                                 # "not:" rules this group out
         if rtypes & set(types) or any(w in album for w in album_words) \
+                or any(w in p for w in list_words for p in lists) \
                 or any(w in t for w in words for t in norm):
             return rank, name
     return len(compiled), None
@@ -215,12 +262,14 @@ def tag_album_counts(songs):
     return {t: len(a) for t, a in albums.items()}
 
 
-def most_common_tag(tags, albums_with):
+def most_common_tag(tags, albums_with, minimum=1):
     """The tag the most albums carry (ties: the earlier tag), tidied; None
-    for no tags."""
+    for no tags, or if it's on fewer than `minimum` albums."""
     if not tags:
         return None
     best = max(enumerate(tags), key=lambda it: (albums_with.get(it[1].lower(), 0), -it[0]))
+    if albums_with.get(best[1].lower(), 0) < minimum:
+        return None
     return tidy(best[1])
 
 
@@ -238,33 +287,44 @@ def album_key(song):
 
 
 def assign(songs, groups, unmatched=DEFAULT_UNMATCHED, album_types=None, web_genres=None,
-           unplaced=None):
+           unplaced=None, playlists=None):
     """{song id: genre} for the player. album_types: {album id: [release
     types]} (only needed if a group uses "release:"). web_genres: {album key:
     [genre names]} from dock_lookup, used only for albums nothing else places;
-    unplaced (a set, filled in): the keys of those albums, to look up."""
+    unplaced (a set, filled in): the keys of those albums, to look up.
+    playlists: {playlist name: [song ids]} of the synced playlists, for
+    "playlist:" rules and for albums still unplaced at the end."""
     compiled = compile_groups(groups)
     album_types = album_types or {}
     albums_with = tag_album_counts(songs)
+    in_lists = {}
+    for name, ids in (playlists or {}).items():
+        for i in ids:
+            in_lists.setdefault(i, []).append(name)
     picks = {}                     # song id -> (rank, genre)
-    untagged = set()               # no tags, no rule: may borrow its artist's genre
+    untagged = set()               # no usable tags, no rule: placed by the fallbacks
     for s in songs:
         tags = song_tags(s)
         rank, name = song_group(tags, album_types.get(s.get("albumId"), []), compiled,
-                                s.get("album"), song_artists(s))
+                                s.get("album"), song_artists(s), in_lists.get(s["id"], ()))
         if name is None:
-            if not tags:
+            name = most_common_tag(tags, albums_with, MIN_TAG_ALBUMS)
+            if name is None:
                 untagged.add(s["id"])
-            name = unmatched or most_common_tag(tags, albums_with) or NO_TAGS
+            name = unmatched or name or NO_TAGS
         picks[s["id"]] = (rank, name)
     by_album = {}
     for s in songs:
         by_album.setdefault(album_key(s), []).append(picks[s["id"]])
     winner = {}
     for key, votes in by_album.items():
-        counts = Counter(votes)
+        counts, best = Counter(), {}
+        for rank, name in votes:                 # by name: a name may be listed twice
+            counts[name] += 1
+            best[name] = min(rank, best.get(name, rank))
         # A matched group beats `unmatched`; then most songs; then list order.
-        winner[key] = min(counts, key=lambda v: (v[0] == len(compiled), -counts[v], v))[1]
+        winner[key] = min(counts, key=lambda n: (best[n] == len(compiled), -counts[n],
+                                                 best[n], n))
     borrowed = borrow_artist_genres(songs, winner, untagged)
     # Albums no tag, rule or artist places: genres from MusicBrainz / Deezer, through
     # the same list ("Electro" -> Electronic), else the most common of them.
@@ -279,8 +339,42 @@ def assign(songs, groups, unmatched=DEFAULT_UNMATCHED, album_types=None, web_gen
             s = album[0]
             name = song_group(tags, album_types.get(s.get("albumId"), []), compiled,
                               s.get("album"), song_artists(s))[1]
-            winner[key] = name or unmatched or most_common_tag(tags, albums_with)
+            name = name or unmatched or most_common_tag(tags, albums_with, MIN_TAG_ALBUMS)
+            if name:
+                winner[key] = name
+    borrow_playlist_genres(songs, winner, untagged, borrowed, in_lists,
+                           {unmatched or NO_TAGS, NO_TAGS})
     return {s["id"]: winner[album_key(s)] for s in songs}
+
+
+def borrow_playlist_genres(songs, winner, untagged, borrowed, in_lists, unplaced_names):
+    """Albums still unplaced (every song in `untagged`, not `borrowed`, genre in
+    `unplaced_names`) take the genre of a playlist holding their songs, if most of
+    that playlist's placed songs share one (PLAYLIST_SHARE of at least PLAYLIST_MIN).
+    `winner` is changed in place."""
+    lean = {}
+    tally = {}
+    for s in songs:
+        g = winner[album_key(s)]
+        if g in unplaced_names:
+            continue
+        for p in in_lists.get(s["id"], ()):
+            tally.setdefault(p, Counter())[g] += 1
+    for p, counts in tally.items():
+        top, n = counts.most_common(1)[0]
+        total = sum(counts.values())
+        if total >= PLAYLIST_MIN and n >= PLAYLIST_SHARE * total:
+            lean[p] = top
+    albums = {}
+    for s in songs:
+        albums.setdefault(album_key(s), []).append(s)
+    for key, album in albums.items():
+        if key in borrowed or winner[key] not in unplaced_names \
+                or not all(s["id"] in untagged for s in album):
+            continue
+        votes = Counter(lean[p] for s in album for p in in_lists.get(s["id"], ()) if p in lean)
+        if votes:
+            winner[key] = votes.most_common(1)[0][0]
 
 
 def borrow_artist_genres(songs, winner, untagged):

@@ -593,7 +593,13 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   as each track's `genre` in the manifest (`album_types` caches release
   types); `fill_missing_names` applies it in the iTunesDB only (no re-copy;
   Navidrome and cached files untouched). Preview: `dock_prepare.py
-  --genres`. Default list on the real library: 9 genres. Navidrome
+  --genres`. **Clean-up (user, 2026-11-28: 16 one-album genres):** `playlist:<words>`
+  rules (synced playlists' names; `plan_genres(playlists=)`); a group name may be listed
+  twice (votes by name; a last "Indie Pop" for bare "alternative"); an unmatched tag is
+  a genre only on `MIN_TAG_ALBUMS` (3) albums, else the song is untagged (artist, web
+  lookup, then a playlist >= 60% one genre, `borrow_playlist_genres`, else Other);
+  `JUNK_TAGS` ignored; `normalize` keeps every alphabet, drops accents. Holiday stays
+  its own genre (user). Default list on the real library: 9 genres. Navidrome
   sometimes sends `releaseTypes` as one string ("album;compilation");
   `dock_genres.release_types` handles both (it was read letter by letter
   in `merge_same_recordings`).

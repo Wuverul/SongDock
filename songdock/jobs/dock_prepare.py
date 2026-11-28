@@ -835,13 +835,24 @@ def compilation_labels(client, songs, entries, previous, album_info):
     return chosen, facts
 
 
-def plan_genres(client, cfg, songs, previous, album_info=None, genre_fetch=None):
+def playlist_songs(playlists):
+    """{playlist name: [song ids]}, for dock_genres' "playlist:" rules."""
+    out = {}
+    for p in playlists or ():
+        if p.get("name"):
+            out.setdefault(p["name"], []).extend(p.get("song_ids") or ())
+    return out
+
+
+def plan_genres(client, cfg, songs, previous, album_info=None, genre_fetch=None,
+                playlists=None):
     """({song id: genre for the player} from the [genres] list, the release
     types used ({album id: [types]}, kept in the manifest so each album is
     looked up once, and only if a group uses "release:"), genres looked up
     outside for albums nothing else places ({album id: dock_lookup entry},
     kept the same way)). album_info: album records already read this run
-    (target_tracks). genre_fetch: dock_lookup's fetch (tests pass a stand-in)."""
+    (target_tracks). genre_fetch: dock_lookup's fetch (tests pass a stand-in).
+    playlists: the run's playlist records (target_tracks)."""
     album_info = {} if album_info is None else album_info
     settings = cfg.get("genres", dock_config.DEFAULTS["genres"])
     groups = settings["groups"]
@@ -856,8 +867,9 @@ def plan_genres(client, cfg, songs, previous, album_info=None, genre_fetch=None)
             if info:                         # {} = lookup failed: retry next run
                 album_types[album_id] = dock_genres.release_types(info)
     unplaced = set()
+    lists = playlist_songs(playlists)
     genres = dock_genres.assign(songs, groups, settings["unmatched"], album_types,
-                                unplaced=unplaced)
+                                unplaced=unplaced, playlists=lists)
     # Off unless the setting says so: dock_config fills in its default (on), so
     # only hand-made configs (tests) go without, and never reach the internet.
     if not cfg["sync"].get("genre_lookup", False):
@@ -869,7 +881,8 @@ def plan_genres(client, cfg, songs, previous, album_info=None, genre_fetch=None)
     looked_up = dock_lookup.lookup(albums, previous.get("web_genres", {}), genre_fetch)
     if any(e.get("genres") for e in looked_up.values()):
         genres = dock_genres.assign(songs, groups, settings["unmatched"], album_types,
-                                    {a: e["genres"] for a, e in looked_up.items()})
+                                    {a: e["genres"] for a, e in looked_up.items()},
+                                    playlists=lists)
     return genres, album_types, looked_up
 
 
@@ -2161,7 +2174,7 @@ def prepare(client, cfg, cache_dir, show=None, convert_fn=convert,
         dock_artists.tidy(targets, cfg["sync"].get("artist_names", ()), unsplit_artists,
                           cfg["sync"].get("compilation_albums", ()), by_label)
     genres, album_types, web_genres = plan_genres(client, cfg, targets, previous, album_info,
-                                                  genre_fetch)
+                                                  genre_fetch, playlists)
     # After the genres, which go by each song's real album.
     singles_min = cfg["sync"].get("singles_album_min", 4)
     singles_max = cfg["sync"].get("singles_max_tracks", 1)
@@ -2956,14 +2969,15 @@ def show_genres(config_path=None):
     known = {p["target"]: p["id"] for p in previous.get("playlists", []) if p.get("id")}
     album_info = {}
     try:
-        songs, _, _ = target_tracks(client, cfg["sync"]["targets"], known,
+        songs, _, playlists = target_tracks(client, cfg["sync"]["targets"], known,
                                     cfg["sync"].get("favorites_playlist", "Favorites"),
                                     cfg["sync"].get("playlist_tag", ""),
                                     album_info=album_info,
                                     singles_tag=cfg["sync"].get("singles_tag", ""),
                                     name_tags=dock_tags(cfg),
                                     all_singles=cfg["sync"].get("playlist_singles", False))
-        genres, _, _ = plan_genres(client, cfg, songs, previous, album_info)
+        genres, _, _ = plan_genres(client, cfg, songs, previous, album_info,
+                                   playlists=playlists)
     except (SubsonicError, PrepareError) as e:
         log.error("Couldn't read the targets: %s", e)
         return 1

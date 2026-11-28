@@ -401,7 +401,7 @@ class PrepareTests(unittest.TestCase):
             song("a", albumId="x", genres=[{"name": "rave"}, {"name": "dance"}]),
             song("b", albumId="x", genres=[{"name": "electronic"}]),
             song("c", albumId="x", genres=[{"name": "hip hop"}]),      # outvoted
-            song("d", albumId="y", genre="jazz fusion")])              # no group
+            song("d", albumId="y", genre="jazz fusion", artist="Else")])  # no group
         self.run_prepare(server)
         genres = {t["id"]: t["genre"] for t in self.manifest()["tracks"]}
         self.assertEqual(genres, {"a": "Electronic", "b": "Electronic",
