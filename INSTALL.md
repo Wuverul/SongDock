@@ -28,7 +28,28 @@ exactly what to type.
   into the Pi's "USB" port, not the "PWR" one)
 - A good **5 V power supply, 2.5 A**, for the Pi's "PWR" port. The Pi also
   charges the iPod, so a weak supply causes random restarts.
-- A supported **iPod** (see [README.md](README.md))
+- A supported **iPod** or music player (below)
+
+**Which iPods work.** On Apple's own (stock) firmware the dock writes the iPod's music
+database, which newer iPods sign in ways it can't reproduce. With
+[Rockbox](https://www.rockbox.org/) the dock just copies files, but Rockbox only runs on
+some iPods ([its device list](https://www.rockbox.org/wiki/TargetStatus)).
+
+| iPod | Stock firmware | Rockbox |
+|---|---|---|
+| nano 4th generation | **Tested** | not supported by Rockbox |
+| nano 3rd generation | should work | not supported by Rockbox |
+| classic 7th generation | **Tested** (160 GB, flash modded) | should work |
+| classic 6th/6.5th generation | should work (uses at most 128 GB) | should work |
+| video (5th/5.5th generation) | should work | should work |
+| nano 1st/2nd generation | should work | should work |
+| photo/color, 4th generation, mini | not supported | should work |
+| nano 5th gen and later, shuffle, touch | not supported | not supported by Rockbox |
+
+Other Rockbox players, and generic music players (cheap MP3 players, SnowSky-style
+players that play a folder of music), work too, provided as is: see "Rockbox players"
+and "Other music players" below. An unsupported iPod on stock firmware gets **SYNC
+FAILED** with its model name, before anything on it is changed.
 
 **Also:**
 - A computer (Mac, Windows or Linux) on the same Wi-Fi
@@ -68,8 +89,9 @@ exactly what to type.
    - **OS:** Raspberry Pi OS (other) > **Raspberry Pi OS Lite**:
      **32-bit** on a Pi Zero W (the only kind it can run); **64-bit** on a
      Pi Zero 2 W (what the dock is tested with there). Pick 32-bit on a
-     Zero 2 W only if you may move the card to a Zero W later (see "Which
-     Raspberry Pi" in README.md). It must be Bookworm or newer; the installer checks.
+     Zero 2 W only if you may move the card to a Zero W later: a 32-bit card
+     starts on both, a 64-bit one only on the Zero 2 W. It must be Bookworm or
+     newer; the installer checks.
    - **Storage:** your SD card
 3. When asked, **edit the settings**:
    - **Hostname:** e.g. `musicdock`
@@ -408,8 +430,9 @@ to sync new music. On a dock with stock-iPod compatibility off, set
 | **SD card failing: replace** on DOCK READY | The dock saw read/write or filesystem errors on its SD card (`musicdock-status` says which). Make a backup now (see "Backups") and move to a new card soon. A new card clears the warning by itself; to clear it after checking the card, run `sudo python3 /opt/songdock/app/songdock/core/dock_sdcard.py --ok` |
 | **UPDATING** | A new version is installing. Leave the power connected. It shouldn't take long, and the previous version comes back if it fails |
 | **SYNC FAILED · Unknown iPod model** | Look up the model on the iPod (Settings > About > Model, e.g. `MB029`). On the iPod (disk mode on your computer), open `iPod_Control/Device/SysInfo` in a text editor and add a line `ModelNumStr: xB029` (an `x` plus the model without its first letter). Dock again |
-| **SYNC FAILED · iPod ... isn't supported** | That iPod's music database can't be written by the dock (see "Which iPods work" in the README). Nothing on it was changed |
+| **SYNC FAILED · iPod ... isn't supported** | That iPod's music database can't be written by the dock (see "Which iPods work" under "What you need"). Nothing on it was changed |
 | **SYNC FAILED · Mac-formatted iPod** | The iPod is formatted for Mac (HFS+), which the dock can only read. Its plays were still sent (or queued). Restore it once with iTunes on a Windows PC to make it FAT32 (this erases it), add `MediaDock.txt` again, and dock it |
+| `MediaDock.txt` says the iPod's model is a guess | Every iPod classic looks the same over USB, so after a restore the dock may guess the model (e.g. a 7th gen shown as a 6th gen). Put `Model=MC297` (your model, from Settings > About) in a `DockSetup.txt` on the iPod and dock it. It matters for how many songs the dock puts on it |
 | **SYNC FAILED** with another reason | Check the log (below). The iPod was restored to how it was before the sync |
 | Nothing happens when docking | Check you're using the Pi's **USB** port (not PWR) with the OTG adapter; check the log |
 | **NO WI-FI** after starting up | The dock can't join its network. Fix it with `wifi.txt`, or re-flash the SD card's Wi-Fi settings with Raspberry Pi Imager |
