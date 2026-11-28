@@ -599,7 +599,11 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   a genre only on `MIN_TAG_ALBUMS` (3) albums, else the song is untagged (artist, web
   lookup, then a playlist >= 60% one genre, `borrow_playlist_genres`, else Other);
   `JUNK_TAGS` ignored; `normalize` keeps every alphabet, drops accents. Holiday stays
-  its own genre (user). Default list on the real library: 9 genres. Navidrome
+  its own genre (user). **~190 subgenres added pre-emptively** (user, same day: existing
+  categories only, nothing on the library may move): checked on the Pi's plan by
+  assigning with and without them; keywords that moved songs were left out (turntablism,
+  film, chillstep, folktronica, new wave, raggacore, baroque pop, future garage on the
+  Pi's list); only VOX POPULI moved, Other -> Soundtracks ("bandes originales"). Default list on the real library: 9 genres. Navidrome
   sometimes sends `releaseTypes` as one string ("album;compilation");
   `dock_genres.release_types` handles both (it was read letter by letter
   in `merge_same_recordings`).

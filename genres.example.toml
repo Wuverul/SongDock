@@ -20,7 +20,8 @@
 # Then each album takes the group most of its songs got. A tag no group matches
 # becomes its own genre only if 3 or more albums carry it; songs without one (or
 # with no tags) take their artist's genre, else MusicBrainz's or Deezer's, else
-# that of a playlist mostly of one genre, else "Other". To see what your list does to your library:
+# that of a playlist mostly of one genre, else "Other".
+# To see what your list does to your library:
 #   /opt/songdock/venv/bin/python /opt/songdock/app/songdock/jobs/dock_prepare.py --genres
 
 [genres]
@@ -34,11 +35,13 @@ match = ["release:live", "live"]
 [[genres.groups]]
 name = "Soundtracks"
 match = ["release:soundtrack", "soundtrack", "score", "ost",
-         "video game music", "musical", "show tunes"]
+         "video game music", "musical", "show tunes",
+         "vgm", "anime", "anison", "bandes originales", "broadway", "trailer music"]
 
 [[genres.groups]]
 name = "Holiday"
-match = ["christmas", "holiday", "xmas"]
+match = ["christmas", "holiday", "xmas",
+         "noel", "navidad", "weihnachten", "hanukkah", "seasonal"]
 
 [[genres.groups]]
 name = "Children's"
@@ -47,30 +50,38 @@ match = ["children", "kids", "nursery", "lullaby"]
 [[genres.groups]]
 name = "Spoken Word"
 match = ["spoken word", "comedy", "audiobook", "podcast", "poetry",
-         "speech", "non music", "not:rock", "not:pop"]
+         "speech", "non music", "not:rock", "not:pop",
+         "stand up", "audio drama", "radio play", "lecture"]
 
 [[genres.groups]]
 name = "Chiptune"
-match = ["chiptune", "chipstep", "bitpop", "8 bit"]
+match = ["chiptune", "chipstep", "bitpop", "8 bit",
+         "chip music", "nintendocore", "fakebit", "16 bit"]
 
 [[genres.groups]]
 name = "Breakcore"
 match = ["breakcore", "dariacore", "digital hardcore", "speedcore",
-         "mashcore"]
+         "mashcore",
+         "drill and bass", "drill n bass"]
 
 [[genres.groups]]
 name = "DnB"
 match = ["drum and bass", "drum n bass", "dnb", "jungle", "liquid funk",
-         "neurofunk", "drumstep"]
+         "neurofunk", "drumstep",
+         "jump up", "darkstep", "techstep", "halftime", "drumfunk", "sambass",
+         "crossbreed"]
 
 [[genres.groups]]
 name = "Lofi / Chill"
 match = ["album:chillhop", "album:lofi", "album:lo fi", "lo fi hip hop",
-         "lofi hip hop", "chill", "chillout", "chillhop", "trip hop", "new age"]
+         "lofi hip hop", "chill", "chillout", "chillhop", "trip hop", "new age",
+         "jazz hop", "jazzhop", "lofi beats", "lo fi beats", "study beats"]
 
 [[genres.groups]]
 name = "Hip-Hop"
-match = ["hip hop", "hiphop", "boom bap", "rap", "trap", "grime", "drill"]
+match = ["hip hop", "hiphop", "boom bap", "rap", "trap", "grime", "drill",
+         "phonk", "crunk", "g funk", "horrorcore", "hyphy", "plugg", "pluggnb",
+         "chopped and screwed"]
 
 [[genres.groups]]
 name = "Indie Rock"
@@ -79,25 +90,31 @@ match = ["indie rock"]
 [[genres.groups]]
 name = "Indie Pop"
 match = ["indie pop", "dream pop", "bedroom pop", "indietronica",
-         "art pop", "alternative pop"]
+         "art pop", "alternative pop",
+         "chamber pop", "twee pop", "jangle pop", "indie electronic", "alt pop"]
 
 [[genres.groups]]
 name = "Metal"
-match = ["metal", "metalcore", "deathcore", "grindcore", "djent"]
+match = ["metal", "metalcore", "deathcore", "grindcore", "djent",
+         "thrash", "sludge", "mathcore", "blackgaze", "goregrind"]
 
 [[genres.groups]]
 name = "Country"
 match = ["country", "bluegrass", "americana", "honky tonk",
-         "not:house", "not:edm", "not:electronic"]
+         "not:house", "not:edm", "not:electronic",
+         "red dirt", "western swing", "cowpunk", "cajun", "zydeco", "nashville"]
 
 [[genres.groups]]
 name = "Folk"
-match = ["folk", "singer songwriter", "singer and songwriter", "acoustic"]
+match = ["folk", "singer songwriter", "singer and songwriter", "acoustic",
+         "shanty", "neofolk", "chanson", "skiffle"]
 
 [[genres.groups]]
 name = "Rock"
 match = ["rock", "punk", "grunge", "emo", "post hardcore", "screamo",
-         "shoegaze"]
+         "shoegaze",
+         "oi", "crust", "d beat", "britpop", "no wave", "krautrock", "psychedelia",
+         "rockabilly", "psychobilly", "glam", "emocore", "surf", "not:lovers rock"]
 
 [[genres.groups]]
 name = "Electronic"
@@ -106,21 +123,33 @@ match = ["electronic", "electronica", "edm", "house", "techno", "trance",
          "breaks", "dance", "rave", "eurodance", "hardcore", "footwork",
          "synthwave", "future bass", "idm", "uk garage", "2 step",
          "bassline", "speed garage", "darksynth", "electronique",
-         "elektronische", "электронная"]
+         "elektronische", "электронная",
+         "deathstep", "tearout", "color bass", "colour bass", "uk funky", "amapiano",
+         "gqom", "big room", "jackin", "downtempo", "big beat", "glitch", "vaporwave",
+         "uk bass", "bass music", "jersey club", "moombahton", "hardstyle",
+         "hard dance", "gabber", "j core", "frenchcore", "psytrance", "goa",
+         "electroclash", "eurobeat", "hi nrg", "minimal", "leftfield", "glitch hop",
+         "wonky", "nightcore", "midtempo", "nu disco", "breakbeat", "juke",
+         "retrowave", "outrun", "chillsynth", "darkwave", "industrial", "ebm",
+         "cyberpunk", "future garage"]
 
 [[genres.groups]]
 name = "Pop"
 match = ["pop", "electropop", "hyperpop", "acapella", "a cappella",
-         "vocaloid"]
+         "vocaloid",
+         "synthpop", "bubblegum", "europop", "boy band", "girl group", "idol",
+         "mandopop", "cantopop", "schlager", "kayokyoku", "eurovision"]
 
 [[genres.groups]]
 name = "R&B / Soul"
 match = ["r&b", "rnb", "rhythm and blues", "soul", "funk", "motown",
-         "disco"]
+         "disco",
+         "new jack swing", "quiet storm", "doo wop", "boogie", "go go"]
 
 [[genres.groups]]
 name = "Jazz"
-match = ["jazz", "bebop", "swing", "big band", "bossa nova"]
+match = ["jazz", "bebop", "swing", "big band", "bossa nova",
+         "bop", "dixieland", "ragtime", "lounge", "exotica"]
 
 [[genres.groups]]
 name = "Blues"
@@ -129,24 +158,33 @@ match = ["blues"]
 [[genres.groups]]
 name = "Classical"
 match = ["classical", "orchestral", "symphony", "opera", "baroque",
-         "chamber music", "choral", "neoclassical"]
+         "chamber music", "choral", "neoclassical",
+         "minimalism", "renaissance", "medieval", "early music", "impressionism",
+         "string quartet", "concerto", "requiem", "oratorio", "cantata", "chant"]
 
 [[genres.groups]]
 name = "Reggae"
-match = ["reggae", "ska", "dub", "dancehall", "rocksteady"]
+match = ["reggae", "ska", "dub", "dancehall", "rocksteady",
+         "2 tone", "two tone", "ragga", "mento", "calypso", "soca", "lovers rock"]
 
 [[genres.groups]]
 name = "Latin"
 match = ["latin", "reggaeton", "salsa", "bachata", "cumbia", "samba",
-         "tango"]
+         "tango",
+         "merengue", "bolero", "mariachi", "ranchera", "corridos", "norteno", "banda",
+         "vallenato", "mpb", "dembow", "urbano", "forro", "pagode", "sertanejo",
+         "tejano", "mambo"]
 
 [[genres.groups]]
 name = "Gospel & Christian"
-match = ["gospel", "christian", "worship"]
+match = ["gospel", "christian", "worship",
+         "ccm", "praise", "hymn", "hymns", "spiritual"]
 
 [[genres.groups]]
 name = "World"
-match = ["world", "afrobeat", "afrobeats", "celtic", "flamenco"]
+match = ["world", "afrobeat", "afrobeats", "celtic", "flamenco",
+         "afropop", "highlife", "soukous", "bhangra", "bollywood", "qawwali", "fado",
+         "klezmer", "balkan", "rai", "enka", "polka"]
 
 [[genres.groups]]                  # last: "alternative rock" etc. find their
 name = "Indie Pop"                 # own group first; a bare "Alternative"

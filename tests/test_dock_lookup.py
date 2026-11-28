@@ -186,7 +186,7 @@ class AssignTests(unittest.TestCase):
                  gsong("d", album="3")]
         out = g.assign(songs, g.DEFAULT_GROUPS, "",       # unmatched: the genre's own name
                        web_genres={"1": ["Electro", "Dance"], "2": ["Alternative"],
-                                   "3": ["Zydeco"]})      # on 1 album: not a genre
+                                   "3": ["Gamelan"]})     # on 1 album: not a genre
         self.assertEqual(out, {"a": "Electronic", "b": "Electronic",
                                "c": "Indie Pop", "d": "Other"})
 
