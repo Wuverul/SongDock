@@ -2288,8 +2288,14 @@ class NoClippingTests(unittest.TestCase):
 
     def peak(self, path):
         nid = self.song_of(path)
-        steps = open(path, "rb").read().count(b"|lowered")
+        steps = self.times_lowered(path)
         return self.peaks[nid] - steps * dock_prepare.GAIN_STEP
+
+    @staticmethod
+    def times_lowered(path):
+        """How many times the stand-in lower() marked the file."""
+        with open(path, "rb") as f:
+            return f.read().count(b"|lowered")
 
     def lower(self, path, steps):
         self.lowered.append((self.song_of(path), steps))
@@ -2336,7 +2342,7 @@ class NoClippingTests(unittest.TestCase):
                                             "a3": "mp3 v0 -4.5dB", "b1": "mp3 v0"})
         for nid in ("a1", "a2", "a3"):              # every file ends 3 steps down
             path = os.path.join(self.cache, "tracks", f"{nid}.mp3")
-            self.assertEqual(open(path, "rb").read().count(b"|lowered"), 3)
+            self.assertEqual(self.times_lowered(path), 3)
             self.assertLessEqual(self.peak(path), dock_prepare.CLIP_CEILING)
 
     def test_mp3s_cached_before_the_check_are_lowered_without_converting_again(self):
