@@ -9,6 +9,7 @@ its files.
 |---|---|
 | [`core/`](core/README.md) | Shared foundations: settings, the record (SQLite), the server client, safe hours, logging, progress files, the SD card check |
 | [`jobs/`](jobs/README.md) | The programs systemd runs: the prepare job, the sync job, boot screens, re-sync, updates, timers and watchers |
+| [`prepare/`](prepare/README.md) | The prepare job's parts: targets, names, guards, formats, loudness, covers, cache room |
 | [`players/`](players/README.md) | Talking to players: stock iPods (the iTunesDB), Rockbox and plain music players, plays, size limits, restores, making room |
 | [`music/`](music/README.md) | Tidying what the player shows: one artist per song, a short genre list, genres looked up online |
 | [`screen/`](screen/README.md) | The e-ink screens and their icons |
@@ -41,8 +42,8 @@ import dock_paths
                        core/subsonic.py (token auth)
                                    │
  musicdock-prepare.timer ──► jobs/dock_prepare.py ──► cache/ (music files)
-   (login user, nice 19)         │  music/ (artists,       + cache/manifest.json (the plan)
-                                 │  genres, lookups)
+   (login user, nice 19)         │  prepare/ (its parts)    + cache/manifest.json (the plan)
+                                 │  music/ (artists, genres)
                                  ▼
                          jobs/dock_resync.py  (re-plugs a docked iPod when the plan changes)
                                  │

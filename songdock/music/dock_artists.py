@@ -28,7 +28,7 @@ split. feat./ft./w/ need no evidence.
 
 Spellings that differ only in case or punctuation ("leavv"/"Leavv", "El.
 Train"/"El Train") become the most common one, like the album names in
-dock_prepare.unify_album_names. Others the user names in [sync] artist_aliases
+prepare_names.unify_album_names. Others the user names in [sync] artist_aliases
 (user, 2026-11-04: one artist tagged in two scripts listed twice), before any of
 the above and even with primary_artist off.
 """
@@ -203,7 +203,7 @@ def tidy(songs, extra_names=(), unproven=None, compilation_albums=(), albums=Non
     Changes the song records in place. Returns how many changed. Pass a set
     as `unproven` to get the credits left whole for lack of evidence.
     compilation_albums: [sync] compilation_albums from the config. albums: {album id:
-    artist} chosen by its "label:" entries (dock_prepare.compilation_labels)."""
+    artist} chosen by its "label:" entries (prepare_names.compilation_labels)."""
     keep = (*KEEP_NAMES, *extra_names)
     chosen = compilations(compilation_albums)
     kept = {k.casefold() for k in keep}

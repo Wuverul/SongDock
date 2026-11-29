@@ -13,7 +13,7 @@ import sys
 
 CODE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(CODE)          # VERSION, vendor/, pi/
-FOLDERS = ("core", "jobs", "players", "music", "screen", "report", "setup")
+FOLDERS = ("core", "jobs", "prepare", "players", "music", "screen", "report", "setup")
 
 for folder in FOLDERS:
     path = os.path.join(CODE, folder)

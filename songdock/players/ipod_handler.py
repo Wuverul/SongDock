@@ -1055,7 +1055,7 @@ def fill_missing_names(track, t):
         track.albumartist = album_artist
         changed.add("albumartist")
     # The Navidrome ID kept on the track, for re-adopting it if the record is lost,
-    # follows an ID Navidrome changed (dock_prepare.follow_new_ids).
+    # follows an ID Navidrome changed (prepare_guards.follow_new_ids).
     if t.get("id") and (track.comment or "").startswith(NAVIDROME_TAG) \
             and track.comment != NAVIDROME_TAG + t["id"]:
         track.comment = NAVIDROME_TAG + t["id"]
@@ -1274,7 +1274,7 @@ def apply_plan(db, record, guid, mount, manifest, cache_dir, progress=None,
     if art_added:
         log_info(f"Added album art to {art_added} track(s) already on the player")
         session["dirty"] = True
-    # The album's cover from the server (the plan's `art`, dock_prepare.album_art), on
+    # The album's cover from the server (the plan's `art`, prepare_covers.album_art), on
     # tracks already here that show another: their image is swapped in place, no
     # re-copy. The record learns it at the next save (commit), so a sync cut short
     # does it again.

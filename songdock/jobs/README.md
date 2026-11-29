@@ -22,37 +22,28 @@ player docks). The rest keep the dock tidy around them.
 ## dock_prepare.py: the prepare job
 
 Brings the cache (`~/musicdock/cache/`) in line with what the players should hold,
-and writes the plan the sync job applies (`cache/manifest.json`). One run:
+and writes the plan the sync job applies (`cache/manifest.json`). This file is the
+program and the run's order; the work itself is split across
+[`songdock/prepare/`](../prepare/README.md), one file per kind (targets, names,
+guards, formats, loudness, covers, cache). One run (`prepare()`):
 
-1. **What's wanted:** `target_tracks()` reads the targets from the server:
-   favorites (`starred_songs`: starred songs, plus every song of a starred album;
-   album answers are cached in `albums.json` and only re-read when they change) and
-   playlists (by `#ipod` tag in the name or comment, or listed in `targets`).
-2. **Guards:** `follow_new_ids()` follows songs the server re-numbered (cache files
-   renamed, the record re-keyed) so nothing is fetched or copied again;
-   `keep_unreadable_playlists()` keeps a playlist the server lists but can't return;
-   `check_shrink()` stops the run (`HeldBack`) if the answer looks like a library
-   half-way through a rescan.
-3. **Names:** `find_album_copies()` / `merge_same_recordings()` (one copy per
-   recording, the album's), `unify_album_names()`, `unify_album_artists()`,
-   `separate_album_names()`, then `music/dock_artists` (one artist per song),
-   `plan_genres()` (`music/dock_genres`, `music/dock_lookup`), singles albums.
-4. **Formats:** `song_format()` picks each song's format (MP3 V0 by default, ALAC for
-   `#lossless` songs with a lossless source, loud AAC → MP3, as-is for Rockbox).
-5. **Fetch and convert:** missing songs are downloaded and converted in parallel
-   (`resolve_workers`: one per spare core; `ConversionSlots` drops to one at a time
-   above 75 °C), with space reserved per song (`cache_room`, `no_room`). Each file
-   gets its tags filled (`fill_missing_tags`), its album cover embedded once
-   (`album_art`, `embed_cover`), and, for MP3s, its loudness measured
-   (`decoded_peak`) and lowered with mp3gain by album so nothing clips (`lower`).
-6. **Concurrent batches:** on multi-core Pis, every `batch_size()` songs an interim
-   plan is handed over so a docked iPod copies while the rest convert.
-7. **The plan:** `manifest.json` (tracks with their sources, playlists in order,
-   lookups kept so they aren't repeated), written atomically. Songs that left every
-   target are kept in the cache `removal_grace_days` (`KeptTracks`).
-8. **After:** queued plays and favorites are sent; DOCK READY is redrawn with what
-   the next sync will do (`pending_args`); a docked iPod is asked to re-sync if the
-   plan changed (`has_pending` → `dock_resync.request`).
+1. **Gather** (`gather_songs()`): the targets from the server (favorites and
+   `#ipod` playlists), the guards (re-numbered songs followed, unreadable playlists
+   kept, a rescan's answer held back), one name per album and artist, genres and
+   singles albums, and which songs are lossless.
+2. **Plan the cache:** each song's format and file, what's cached, what must be made
+   or re-made, and what can stay uncached because every player already has it.
+3. **Loudness, retirement, covers:** cached MP3s measured and lowered by album; songs
+   that left every list kept for the grace period; covers and Ogg tags put right in
+   cached files.
+4. **Fetch and convert** the rest in parallel, within the cache's room (dropping
+   copies of songs every player already has when it's full), handing an interim plan
+   to a docked iPod every `batch_size()` songs on multi-core Pis.
+5. **The plan:** `manifest.json`, written only when it changed.
+
+`main()` then sends queued plays and favorites, redraws DOCK READY with what the next
+sync will do (`pending_args`), and asks a docked iPod to re-sync when the plan
+changed (`has_pending` → `dock_resync.request`).
 
 It waits for any running sync before starting (`wait_for_syncs`: the iPod comes
 first) and caps glibc's memory arenas (`limit_malloc_arenas`; a 64-bit Pi ran out

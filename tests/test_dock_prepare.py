@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import isolate_state  # noqa: E402,F401  (before anything reads the dock's state)
 import dock_config  # noqa: E402
 import dock_prepare  # noqa: E402
+import prepare_covers  # noqa: E402  (the cover code tests replace parts of)
 from dock_prepare import needs_conversion, prepare  # noqa: E402
 from subsonic import SubsonicError  # noqa: E402
 
@@ -1685,7 +1686,7 @@ class ShrinkCoverTests(unittest.TestCase):
     def test_cover_too_big_to_decode_is_removed(self):
         path = self.make_mp3(2000, fmt="PNG")                   # 4 MP, limit 1 MP
         before = self.audio_bytes(path)
-        with mock.patch.object(dock_prepare, "max_cover_pixels", return_value=1_000_000), \
+        with mock.patch.object(prepare_covers, "max_cover_pixels", return_value=1_000_000), \
                 mock.patch("PIL.Image.Image.convert", side_effect=AssertionError("decoded")):
             self.assertEqual(dock_prepare.shrink_cover(path), "none")
         self.assertEqual(ID3(path).getall("APIC"), [])
@@ -1697,7 +1698,7 @@ class ShrinkCoverTests(unittest.TestCase):
 
     def test_big_jpeg_is_decoded_at_reduced_scale_not_removed(self):
         path = self.make_mp3(2000)                              # JPEG: draft -> 1000 px
-        with mock.patch.object(dock_prepare, "max_cover_pixels", return_value=1_100_000):
+        with mock.patch.object(prepare_covers, "max_cover_pixels", return_value=1_100_000):
             self.assertEqual(dock_prepare.shrink_cover(path), "shrunk")
         self.assertEqual(self.cover(path)[0].size, (600, 600))
 
@@ -1876,7 +1877,7 @@ class ShrinkCoverTests(unittest.TestCase):
             path = os.path.join(cache, "tracks", "a0.mp3")
             first = (os.stat(path).st_ino, os.stat(path).st_mtime_ns)
             server.cover_fetches = []
-            with mock.patch.object(dock_prepare, "embed_cover",
+            with mock.patch.object(prepare_covers, "embed_cover",
                                    side_effect=AssertionError("rewritten again")):
                 self.cover_runs(cache, server, 5)
             self.assertIn("alb", server.cover_fetches)         # re-checked: same picture
@@ -1893,7 +1894,7 @@ class ShrinkCoverTests(unittest.TestCase):
                 t.pop("art", None)
             with open(path, "w") as f:
                 json.dump(plan, f)
-            with mock.patch.object(dock_prepare, "embed_cover",
+            with mock.patch.object(prepare_covers, "embed_cover",
                                    side_effect=AssertionError("rewritten again")):
                 self.cover_runs(cache, server, 1)
             with open(path) as f:
@@ -1910,7 +1911,7 @@ class ShrinkCoverTests(unittest.TestCase):
             def fails(path, jpeg):
                 tries.append(os.path.basename(path))
                 raise OSError("bad file")
-            with mock.patch.object(dock_prepare, "embed_cover", side_effect=fails):
+            with mock.patch.object(prepare_covers, "embed_cover", side_effect=fails):
                 self.cover_runs(cache, server, 4)
             self.assertEqual(sorted(tries), ["art-a0.mp3", "art-a1.mp3", "art-a2.mp3"])
             with open(os.path.join(cache, "manifest.json")) as f:
@@ -1934,7 +1935,7 @@ class ShrinkCoverTests(unittest.TestCase):
             def counting_copy(src, dst, *a, **kw):
                 copies.append(os.path.basename(dst))
                 return real_copy(src, dst, *a, **kw)
-            with mock.patch.object(dock_prepare, "COVER_EXTENSIONS", (".flac",)), \
+            with mock.patch.object(prepare_covers, "COVER_EXTENSIONS", (".flac",)), \
                     mock.patch.object(dock_prepare.shutil, "copy2", counting_copy):
                 self.cover_runs(cache, server, 3)
             self.assertEqual([c for c in copies if c.startswith("art-")], [])

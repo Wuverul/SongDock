@@ -234,7 +234,7 @@ README.md describing each file: what it does, how it works, its main functions.
 **Keep them in step**: a new file, or a function whose role changes, gets its line there
 in the same change.
 
-**Layout (user, 2026-10-31):** code is in `songdock/<core|jobs|players|music|screen|report|setup>/`,
+**Layout (user, 2026-10-31):** code is in `songdock/<core|jobs|prepare|players|music|screen|report|setup>/`,
 tools in `scripts/` (`scripts/deploy.sh`, `scripts/make_release.sh`, `scripts/check_personal.sh`,
 `scripts/status.sh`). Modules keep flat names and import each other by name: `songdock/dock_paths.py`
 puts every folder on the path, and each file that runs directly imports it first (`ROOT` =
@@ -338,6 +338,11 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   `-o short-unix` (JSON is ~5x slower on the Zero). Not on the e-ink screen
   by the user's choice. `status.sh [user@host]` runs it from the Mac
   (`MUSICDOCK_PI`).
+- **`dock_prepare.py` split (user, 2026-11-28):** its helpers live in `songdock/prepare/`
+  (`prepare_common`, `_targets`, `_names`, `_guards`, `_formats`, `_loudness`, `_covers`,
+  `_cache`; see that README), re-exported whole so `dock_prepare.<name>` still works.
+  Below, `dock_prepare.X` / "the prepare job's X" may mean one of those files. A test
+  patching a moved function patches its own module. `prepare()` (~600 lines) is next.
 - `dock_prepare.py`: prepare job (`musicdock-prepare.timer`: 1 min after boot -
   in practice once the boot screens and network are done - then every 5 min
   after the previous run ends (`OnUnitInactiveSec`); only redraws/rewrites the

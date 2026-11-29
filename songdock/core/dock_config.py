@@ -57,7 +57,7 @@ DEFAULTS = {
              "check_interval_minutes": 5,
              # Concurrent batches: on (2026-10-23) after the memory fixes -
              # verified on a Zero 2 W; single-core Pis skip it by themselves.
-             # "auto": sized per run (dock_prepare.batch_size).
+             # "auto": sized per run (prepare_cache.batch_size).
              "sync_batch_size": "auto",
              # No syncs in this daily window (dock_safehours.py); "off" = none.
              # On by default (user's choice, 2026-10-26): a morning commute.
