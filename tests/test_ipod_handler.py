@@ -1132,6 +1132,32 @@ class HandlerTests(unittest.TestCase):
                           self.cache, work, backups, write=True)
         self.assertEqual(self.rec.unsent_favorites(), ["n1"])
 
+    def test_temporary_files_go_in_the_work_folder_not_tmp(self):
+        # pygpod spools new covers in a temporary file until a save; /tmp on the Pi is
+        # RAM (208 MB), which hundreds of new covers filled on 2026-11-29.
+        plan = self.manifest([self.song("n1", "One")])
+        work = os.path.join(self.tmp, "work")
+        backups = os.path.join(self.tmp, "backups")
+        seen = []
+        real = h.follow_plans
+
+        def follow(*a, **kw):
+            seen.append(tempfile.gettempdir())
+            return real(*a, **kw)
+        before = tempfile.tempdir
+        with mock.patch.object(h, "ensure_sysinfo"), \
+                mock.patch.object(h, "follow_plans", follow):
+            h.sync_player(self.mount, G, self.rec, plan, self.cache, work, backups, write=True)
+        self.assertEqual(seen, [os.path.join(work, "tmp")])
+        self.assertEqual(tempfile.tempdir, before)
+        # A failed sync puts the setting back too.
+        with mock.patch.object(h, "ensure_sysinfo"), \
+                mock.patch.object(h, "follow_plans", side_effect=OSError(28, "full")):
+            with self.assertRaises(OSError):
+                h.sync_player(self.mount, G, self.rec, plan, self.cache, work, backups,
+                              write=True)
+        self.assertEqual(tempfile.tempdir, before)
+
     def test_singles_album_keeps_a_cover_per_song_even_at_the_same_size(self):
         # Two different covers of exactly the same size: the one case where sharing
         # by album name and size would show the wrong art.

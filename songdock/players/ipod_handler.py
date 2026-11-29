@@ -32,6 +32,7 @@ import gc
 import os
 import re
 import shutil
+import tempfile
 import time
 import types
 import warnings
@@ -1489,6 +1490,18 @@ def log_info(message):
 RECORD_COPY = os.path.join("iPod_Control", "musicdock", "dock.db")
 
 
+def use_temp_folder(folder):
+    """Make Python's temporary files go in folder (on the SD card) from now on, and
+    return the previous setting for tempfile.tempdir. pygpod keeps every new cover
+    thumbnail in a temporary file until the next save (~0.35 MB a cover on a Classic,
+    four sizes), and on the Pi /tmp is RAM, 208 MB: on 2026-11-29 a sync adding
+    hundreds of singles' covers filled it ("No space left on device", 611 songs in)."""
+    os.makedirs(folder, exist_ok=True)
+    previous = tempfile.tempdir
+    tempfile.tempdir = folder
+    return previous
+
+
 def open_database(mount, work_dir, snapshot=None):
     """The live player's database (ipod_db.StreamDatabase), read from a
     copy on the Pi - the session's snapshot of it if given, else copied
@@ -1566,6 +1579,7 @@ def sync_player(mount, guid, record, manifest, cache_dir, work_dir, backup_root,
         recover_compaction(mount)        # before the backup, so it matches the art files
         os.makedirs(backup_root, exist_ok=True)
         backup = backup_player(mount, backup_root)
+        previous_tmp = use_temp_folder(os.path.join(work_dir, "tmp"))
         try:
             snapshot = os.path.join(work_dir, "iTunesDB")
             db = open_database(mount, work_dir, snapshot if "iTunesDB" in copied else None)
@@ -1624,6 +1638,8 @@ def sync_player(mount, guid, record, manifest, cache_dir, work_dir, backup_root,
                 except Exception as restore_error:
                     log_info(f"Couldn't restore the backup: {restore_error}")
             raise
+        finally:
+            tempfile.tempdir = previous_tmp
         report.pop("pending")
         summary.update(result, reconcile=report, wrote=True)
 

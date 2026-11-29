@@ -1046,6 +1046,10 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   run failed 4 sync tests). `tests/isolate_state.py` sets `DOCK_STATE_FILE` to a
   temp folder, and `dock_progress.folder()` puts it first; a new test module that
   runs prepare/sync code must import it (after `dock_paths`).
+  **A write sync's temporary files go in `work/<GUID>/tmp` (2026-11-29):** pygpod
+  spools each new cover's thumbnails (~0.35 MB on a Classic) until the next save, in
+  `tempfile`'s folder; /tmp filled after 611 new singles on the Classic ("No space left
+  on device", 22 min into an hourly save interval). `ipod_handler.use_temp_folder`.
 
 ## Development workflow
 

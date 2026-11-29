@@ -26,7 +26,9 @@ plan (`manifest.json`) and record, and return the same summary.
    (`queue_favorites`, `read_on_the_go`). Only after that may the database change.
 2. **Write mode only:** `check_supported()` (Classic, Video, nano 1G-4G),
    `ensure_sysinfo()` (the model and GUID the signature needs), `backup_player()`
-   (iTunesDB, play files, ArtworkDB to the Pi; last 3 kept).
+   (iTunesDB, play files, ArtworkDB to the Pi; last 3 kept). From here to the end,
+   temporary files go in the work folder on the SD card (`use_temp_folder`): pygpod
+   holds each new cover in one until a save, and the Pi's `/tmp` is a small RAM disk.
 3. **Reconcile** (`reconcile`): compare the iPod with the record; files copied
    before a crash are re-added without copying (`readd_copied`); a wiped iPod is
    recognised as a reset.
