@@ -499,12 +499,12 @@ Linux computer over SSH: a few MB, no music.
 
 ```sh
 scripts/backup_dock.sh yourname@musicdock.local              # one backup now
-scripts/backup_dock.sh --install yourname@musicdock.local    # every day at noon (macOS)
+scripts/backup_dock.sh --install yourname@musicdock.local    # daily, on AC power (macOS)
 ```
 
 Backups go to `~/SongDock-backups`, newest 30 kept. They include your server password,
-so the folder is readable by you only. A Mac that's asleep at noon catches up when it
-wakes.
+so the folder is readable by you only. The daily backup is tried every hour until one
+is made, only while the Mac is plugged in (a closed laptop on battery skips it).
 
 **To restore** onto a fresh install (steps 2-5): unpack the newest backup, then on the
 Pi put `config/*.toml` in `~/.config/musicdock/` (mode 600), and with the dock idle

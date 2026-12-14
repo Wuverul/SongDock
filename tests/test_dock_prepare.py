@@ -198,6 +198,25 @@ class PrepareTests(unittest.TestCase):
                 f.flush()
                 self.assertEqual(dock_prepare.sniff_suffix(f.name), want, head)
 
+    def test_an_id3_tag_in_front_is_skipped(self):
+        # 2026-12-13 on the dock: a FLAC with an ID3v2 tag in front was taken for an MP3
+        import tempfile as tf
+
+        def tag(body):
+            n = len(body)
+            return b"ID3\4\0\0" + bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F,
+                                          (n >> 7) & 0x7F, n & 0x7F]) + body
+        cases = {tag(b"\0" * 300) + b"fLaC\0\0\0\x22": "flac",
+                 tag(b"\0" * 300) + b"\xff\xfb\x90\x00": "mp3",
+                 tag(b"\0" * 20) + tag(b"\0" * 40) + b"\xff\xfb\x90\x00": "mp3",
+                 tag(b"\0" * 20) + tag(b"\0" * 40) + b"fLaC\0\0": "flac",
+                 tag(b"\0" * 300): "mp3"}
+        for data, want in cases.items():
+            with tf.NamedTemporaryFile(dir=self.cache) as f:
+                f.write(data)
+                f.flush()
+                self.assertEqual(dock_prepare.sniff_suffix(f.name), want, data[-8:])
+
     def test_starred_album_expands_and_duplicates_collapse(self):
         server = FakeServer(songs=[song("a1")],
                             albums={"alb": [song("a1"), song("a2")]})
@@ -1630,7 +1649,7 @@ class PrepareTests(unittest.TestCase):
 
 try:
     import io
-    from PIL import Image
+    from PIL import Image, ImageDraw
     from mutagen.id3 import APIC, ID3
     HAVE_COVER_TOOLS = True
 except ImportError:
@@ -1741,10 +1760,27 @@ class ShrinkCoverTests(unittest.TestCase):
                 raise SubsonicError("getCoverArt: not found (code 70)", code=70)
             return self.image
 
-    def png(self, px):
+    def png(self, px, color=(10, 200, 90)):
         buf = io.BytesIO()
-        Image.new("RGB", (px, px), (10, 200, 90)).save(buf, "PNG")
+        Image.new("RGB", (px, px), color).save(buf, "PNG")
         return buf.getvalue()
+
+    def test_same_picture_tells_a_resend_from_a_new_cover(self):
+        from prepare_covers import same_picture
+
+        def art(px, title=(255, 255, 255), frame=(20, 200, 190), q=90):
+            im = Image.new("RGB", (px, px), (240, 240, 240))
+            d = ImageDraw.Draw(im)
+            d.rectangle([px // 8, px // 8, px * 7 // 8, px * 7 // 8], fill=frame)
+            d.rectangle([px // 4, px // 4, px * 3 // 4, px * 3 // 4], fill=(0, 0, 0))
+            d.ellipse([px * 3 // 8, px * 3 // 8, px * 5 // 8, px * 5 // 8], fill=title)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=q)
+            return buf.getvalue()
+        self.assertTrue(same_picture(art(512), art(500, q=70)))       # resized, recompressed
+        self.assertFalse(same_picture(art(512), art(512, frame=(150, 150, 150))))  # colour
+        self.assertFalse(same_picture(art(512), art(512, title=(250, 30, 30))))
+        self.assertFalse(same_picture(art(512), b"not an image"))
 
     def test_a_webp_cover_from_the_server_goes_in_as_jpeg(self):
         # Aurral sends covers as WebP; the iPod reads only JPEG (and PNG).
@@ -1848,8 +1884,15 @@ class ShrinkCoverTests(unittest.TestCase):
             self.assertEqual(os.listdir(os.path.join(cache, "covers")), [art + ".jpg"])
 
             server.cover_fetches = []
-            server.covers["alb"] = self.png(500)              # a new variant picked
+            server.covers["alb"] = self.png(500)              # same picture, smaller
             tracks = run()                                    # stalest covers re-read
+            self.assertIn("alb", server.cover_fetches)
+            self.assertEqual(tracks["a1"]["art"], art)        # 2026-12-14: no flip
+            self.assertEqual(os.listdir(os.path.join(cache, "covers")), [art + ".jpg"])
+
+            server.cover_fetches = []
+            server.covers["alb"] = self.png(500, (200, 40, 160))   # a new variant picked
+            tracks = run()
             self.assertIn("alb", server.cover_fetches)
             self.assertNotEqual(tracks["a1"]["art"], art)
             self.assertEqual(shown("a1"), shown("a2"))
@@ -1918,7 +1961,7 @@ class ShrinkCoverTests(unittest.TestCase):
                 skipped = {t.get("art_skipped") for t in json.load(f)["tracks"]}
             self.assertEqual(len(skipped), 1)
             self.assertNotIn(None, skipped)
-            server.covers = {"alb": self.png(300)}              # the album's cover changes
+            server.covers = {"alb": self.png(300, (200, 40, 160))}   # the cover changes
             self.cover_runs(cache, server, 1)
             with open(os.path.join(cache, "manifest.json")) as f:
                 self.assertTrue(all(t.get("art") for t in json.load(f)["tracks"]))

@@ -263,6 +263,7 @@ def unify_album_artists(songs):
     for s in songs:
         if s.get("albumId"):
             by_album.setdefault(s["albumId"], []).append(s)
+    changed = 0
     for album_songs in by_album.values():
         seen = [s.get("displayAlbumArtist") or s.get("albumArtist") for s in album_songs]
         counts = {}
@@ -275,10 +276,16 @@ def unify_album_artists(songs):
             continue
         for s in album_songs:
             if (s.get("displayAlbumArtist") or s.get("albumArtist")) != chosen:
-                log.info("Album artist from the rest of its album: %s - %s: %r -> %r",
-                         s.get("artist"), s.get("title"),
-                         s.get("displayAlbumArtist") or s.get("albumArtist"), chosen)
+                log.debug("Album artist from the rest of its album: %s - %s: %r -> %r",
+                          s.get("artist"), s.get("title"),
+                          s.get("displayAlbumArtist") or s.get("albumArtist"), chosen)
                 s["displayAlbumArtist"] = chosen
+                changed += 1
+    if changed:
+        # One line, not one per song: Aurral sends no album artist, so ~1,900 lines a
+        # check filled the 50 MB journal in ~3 days (2026-12-14)
+        log.info("Album artist taken from the rest of the album for %d song(s)", changed)
+    return changed
 
 
 def compilation_labels(client, songs, entries, previous, album_info):

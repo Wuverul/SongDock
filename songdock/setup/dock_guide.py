@@ -273,6 +273,11 @@ on the iPod when you're done with it.
 A song from an Aurral Flow (a playlist that refills itself) gets its album
 favorited too, so the whole album comes to the iPod.
   FavoriteFlowAlbums=no  favorite only the song
+When Aurral rebuilds a Flow, the iPod keeps the old songs until the new list
+has stayed the same for 12 hours, so a Flow never shows up half-filled or empty.
+A favorite the server deletes (a Flow rebuild can) stays on the iPod, in a
+playlist called "Missing from" and the server's name, so you can add it to the
+library again. Once it's back, it's favorited again and leaves that playlist.
 
 New versions of SongDock install by themselves. DOCK READY shows the version
 and time 4 hours ahead; it waits if a player is connected or music is being

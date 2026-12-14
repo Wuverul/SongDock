@@ -329,6 +329,13 @@ class Record:
         rows = self.db.execute("SELECT full FROM players WHERE forgotten_at IS NULL").fetchall()
         return bool(rows) and all(r[0] for r in rows)
 
+    def songs_on_any_player(self):
+        """Song IDs present on any player not forgotten (a favorite the server deleted
+        is kept for them: dock_prepare's keep_missing_favorites)."""
+        return {r[0] for r in self.db.execute(
+            "SELECT DISTINCT navidrome_id FROM tracks WHERE state = 'present' AND guid "
+            "NOT IN (SELECT guid FROM players WHERE forgotten_at IS NOT NULL)")}
+
     def songs_on_every_player(self):
         """{navidrome_id: {encodings}} for songs present on every player the
         dock knows (players table or any track row) and hasn't forgotten, so

@@ -2,6 +2,8 @@
 prepare_guards.py - not mistaking a server's hiccup for a change of mind.
 
 keep_unreadable_playlists keeps a playlist the server lists but can't return;
+settle_flows keeps an Aurral Flow as it was while the server rebuilds it;
+keep_missing_favorites keeps favorites the server deleted, listed in their own playlist;
 check_shrink holds the run (HeldBack) when the answer looks like a library half-way
 through a rescan; follow_new_ids follows songs the server gave new IDs (a re-index,
 another server) so their files, plays and history carry over instead of being
@@ -19,6 +21,7 @@ import unicodedata
 from collections import Counter
 
 from prepare_common import HeldBack, SAME_LENGTH, write_json_atomic  # noqa: E402
+from subsonic import SubsonicError  # noqa: E402
 from prepare_formats import safe_name  # noqa: E402
 
 log = logging.getLogger("dock_prepare")   # one logger for the whole prepare job
@@ -54,12 +57,189 @@ def keep_unreadable_playlists(previous, targets, playlists):
         for song_id in p["song_ids"]:
             if song_id not in targeted and song_id not in seen and song_id in entries:
                 seen.add(song_id)
-                held.append(entries[song_id])
+                held.append({**entries[song_id],
+                             "reason": "its playlist can't be read on the server right now"})
     log.warning("%d playlist(s) say they have songs but the server returns none (%s): "
                 "kept as they were (%d song(s)) until it can be read again", len(unreadable),
                 ", ".join(p["name"] for p in unreadable[:3]) + (", ..." if len(unreadable) > 3
                                                                 else ""), len(held))
     return held
+
+
+FLOW_SETTLE = 12 * 3600        # a Flow's new list is taken once unchanged this long...
+FLOW_SHRINK_SHARE = 0.5        # ...or, under half the songs it had, once unchanged...
+FLOW_SHRINK_HOLD = 8 * 24 * 3600   # ...this long (a rebuild that failed: a week empty)
+FLOWS_FILE = "flows.json"      # cache/: {playlist: {"ids": new list, "since": epoch}}
+
+
+def settle_flows(previous, targets, playlists, sources, cache_dir, clock=time.time,
+                 dry_run=False):
+    """An Aurral Flow keeps the songs the plan has until its new list has stayed the
+    same for FLOW_SETTLE (user, 2026-12-14: the player can be a little behind). Aurral
+    rebuilds its Flows each Sunday: it empties them around midnight and refills them over
+    ~9 hours (2026-12-13), and on 2026-12-06 the refill failed and they stayed at 0-2
+    songs for a week. A list under FLOW_SHRINK_SHARE of the old one waits FLOW_SHRINK_HOLD.
+    While a Flow waits, its new songs that nothing else wants leave `targets` (and
+    `sources`), and its old songs stay in the plan, as for an unreadable playlist.
+    Returns the last plan's entries for the old songs kept this way."""
+    by_id = {p.get("id"): p for p in previous.get("playlists", []) if p.get("id")}
+    by_target = {p["target"]: p for p in previous.get("playlists", [])}
+    path = os.path.join(cache_dir, FLOWS_FILE)
+    try:
+        with open(path) as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        state = {}
+    now, new_state, waiting = clock(), {}, []
+    for p in playlists:
+        if not p.get("flow") or p.get("unreadable"):
+            continue
+        before = by_id.get(p.get("id")) or by_target.get(p["target"])
+        old = list((before or {}).get("song_ids") or [])
+        new = list(p.get("song_ids") or [])
+        if not old or new == old:
+            continue                        # a new Flow, or nothing changed
+        key = p.get("id") or p["target"]
+        seen = state.get(key) or {}
+        since = seen.get("since", now) if seen.get("ids") == new else now
+        new_state[key] = {"ids": new, "since": since}
+        small = len(new) < FLOW_SHRINK_SHARE * len(old)
+        if now - since >= (FLOW_SHRINK_HOLD if small else FLOW_SETTLE):
+            del new_state[key]
+            log.info("%s: the server's new list (%d songs, was %d) has stayed the same "
+                     "since %s: taken", p["name"], len(new), len(old),
+                     time.strftime("%a %H:%M", time.localtime(since)))
+            continue
+        p["song_ids"], p["settling"] = old, True
+        waiting.append((p, new, since, small))
+    if not dry_run and (new_state or os.path.exists(path)):
+        write_json_atomic(path, new_state)
+    if not waiting:
+        return []
+    waiting_targets = {p["target"] for p, *_ in waiting}
+    dropped = {t["id"] for t in targets
+               if sources.get(t["id"]) and set(sources[t["id"]]) <= waiting_targets}
+    targets[:] = [t for t in targets if t["id"] not in dropped]
+    for song_id in dropped:
+        sources.pop(song_id, None)
+    entries = {e["id"]: e for key in ("tracks", "on_player", "skipped")
+               for e in previous.get(key, [])}
+    targeted = {t["id"] for t in targets}
+    held, seen_ids = [], set()
+    for p, *_ in waiting:
+        for song_id in p["song_ids"]:
+            if song_id not in targeted and song_id not in seen_ids and song_id in entries:
+                seen_ids.add(song_id)
+                held.append({**entries[song_id], "reason": "its Flow is being rebuilt on "
+                             "the server: kept until the new one settles"})
+    log.info("%d Flow(s) changed on the server and wait until the new list stays the same "
+             "for %d hours (%s): kept as they were (%d song(s)), %d new song(s) not "
+             "fetched yet", len(waiting), FLOW_SETTLE // 3600,
+             ", ".join(f"{p['name']} {len(new)} songs since "
+                       f"{time.strftime('%a %H:%M', time.localtime(since))}"
+                       + (" (under half: waits up to 8 days)" if small else "")
+                       for p, new, since, small in waiting), len(held), len(dropped))
+    return held
+
+
+MISSING_SOURCE = "missing"         # a favorite the server deleted, kept on the players
+MISSING_TARGET = "missing"         # its playlist's target in the plan
+MISSING_CHECKS = 50                # gone favorites asked about per check (the rest wait)
+
+
+def missing_playlist_name(server):
+    """"Missing from Aurral" / "Missing from Navidrome" (the server's own name)."""
+    kind = str((server or {}).get("type") or "").strip()
+    name = {"navidrome": "Navidrome", "subsonic": ""}.get(kind.lower(), kind)
+    return f"Missing from {name}" if name else "Missing from the server"
+
+
+def _name_key(artist, title):
+    return tuple(re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", x or "").casefold())
+                 for x in (artist, title))
+
+
+def keep_missing_favorites(client, previous, targets, server, on_players, dry_run=False,
+                           skip=()):
+    """Favorites the server deleted stay on the players (user, 2026-12-14: Aurral's Flow
+    rebuild deleted 6 songs that were starred, 4 rated on the iPod), listed in a playlist
+    "Missing from <server>" so they can be found and added to the library again.
+
+    A candidate: in the last plan as a favorite ("starred" or already missing), no
+    longer targeted, on a player the record knows (`on_players`; None = no record:
+    nothing kept). getSong decides: gone (code 70) = missing; still there = no longer a
+    favorite, let go, unless it was missing (it's back: favorited again, so it stays);
+    a network error or a check past MISSING_CHECKS keeps it as it was for now. A missing
+    song that comes back under another ID (same artist and title in the targets, length
+    within SAME_LENGTH) is let go: the new one replaces it. Returns (kept entries, the
+    playlist or None)."""
+    if on_players is None:
+        return [], None
+    targeted = {t["id"] for t in targets}
+    by_name = {}
+    for t in targets:
+        by_name.setdefault(_name_key(t.get("artist"), t.get("title")), []).append(
+            t.get("duration"))
+    entries = {}
+    for key in ("tracks", "on_player", "skipped"):
+        for e in previous.get(key, []):
+            entries.setdefault(e["id"], e)
+    candidates = [e for e in entries.values()
+                  if e["id"] not in targeted and e["id"] not in skip and e["id"] in on_players
+                  and {"starred", MISSING_SOURCE} & set(e.get("sources") or ())]
+    kept, missing, new, back, replaced, checks = [], [], 0, 0, 0, 0
+    for e in sorted(candidates, key=lambda e: (MISSING_SOURCE not in e.get("sources", ()),
+                                               e["id"])):
+        was_missing = MISSING_SOURCE in (e.get("sources") or ())
+        lengths = by_name.get(_name_key(e.get("artist"), e.get("title")), [])
+        if any(d is None or e.get("duration") is None
+               or abs(d - e["duration"]) <= SAME_LENGTH for d in lengths):
+            replaced += 1
+            continue
+        if checks >= MISSING_CHECKS:
+            kept.append(e)                 # asked about on a later check
+            continue
+        checks += 1
+        try:
+            client.call("getSong", id=e["id"])
+        except SubsonicError as err:
+            if err.code == 70:
+                missing.append(e)
+                new += not was_missing
+            else:
+                kept.append(e)             # can't tell right now
+            continue
+        if not was_missing:
+            continue                       # still on the server: no longer a favorite
+        try:
+            if not dry_run:
+                client.call("star", id=e["id"])
+            back += 1
+            log.info("Back on the server: %s - %s (favorited again)",
+                     e.get("artist"), e.get("title"))
+        except SubsonicError as err:
+            log.info("Back on the server, but couldn't favorite it again (%s): %s - %s",
+                     err, e.get("artist"), e.get("title"))
+        kept.append(e)                     # stays: next check has it as a favorite
+    name = missing_playlist_name(server)
+    kept = [{**e, "reason": "kept for now (a favorite the server no longer lists)"}
+            for e in kept]
+    missing = [{**e, "sources": [MISSING_SOURCE],
+                "reason": f"a favorite the server deleted: kept, listed in {name!r}"}
+               for e in missing]
+    if new:
+        log.warning("%d favorite(s) are gone from the server: kept on the players and "
+                    "listed in %r", new, name)
+    if replaced:
+        log.info("%d missing favorite(s) are back under another ID: the new copy replaces "
+                 "them", replaced)
+    playlist = None
+    if missing:
+        order = sorted(missing, key=lambda e: (_name_key(e.get("artist"), e.get("title")),
+                                               e["id"]))
+        playlist = {"target": MISSING_TARGET, "id": "songdock:missing", "name": name,
+                    "via": "dock", "song_ids": [e["id"] for e in order]}
+    return kept + missing, playlist
 
 
 def check_shrink(previous, targets, playlists, cache_dir, clock=time.time, dry_run=False,

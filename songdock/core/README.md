@@ -42,7 +42,8 @@ brought up to date by `_add_column`.
 | `room_removed` | songs taken off a full player, with their iPod counts |
 
 Key methods: `queue_plays` / `unsent_plays` / `mark_sent` (the play queue),
-`songs_on_every_player` (what the cache may evict), `note_ratings` (favorites,
+`songs_on_every_player` (what the cache may evict), `songs_on_any_player` (favorites
+the server deleted are kept for these), `note_ratings` (favorites,
 only ever added), `rename_songs` (follow a server that gave songs new IDs),
 `forget_player` / `remember_player`, `backup_to` (the copy kept on each player).
 

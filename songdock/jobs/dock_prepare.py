@@ -116,7 +116,7 @@ def identify_server(client, cfg):
 
 
 def gather_songs(client, cfg, cache_dir, on_player, plays, player_kinds, clock, dry_run,
-                 rename_fn, genre_fetch, lower_fn):
+                 rename_fn, genre_fetch, lower_fn, on_any_player=None):
     """The run's first stage: what the players should hold, with tidy names.
 
     Reads the targets from the server (prepare_targets), gives songs one artist and
@@ -175,13 +175,26 @@ def gather_songs(client, cfg, cache_dir, on_player, plays, player_kinds, clock, 
     # names, which the plan's entries have).
     # A playlist the server can't read keeps its songs first: they aren't gone.
     unreadable_kept = keep_unreadable_playlists(previous, targets, playlists)
+    # A Flow Aurral is rebuilding keeps its songs until the new list settles.
+    unreadable_kept += [e for e in settle_flows(previous, targets, playlists, sources,
+                                                cache_dir, clock, dry_run)
+                        if e["id"] not in {k["id"] for k in unreadable_kept}]
     renamed = follow_new_ids(previous, targets, cache_dir, rename_fn, dry_run, sources,
                              still={e["id"] for e in unreadable_kept})
     if renamed:
         on_player = {renamed.get(k, k): v for k, v in (on_player or {}).items()}
         plays = {renamed.get(k, k): v for k, v in (plays or {}).items()}
+        if on_any_player is not None:
+            on_any_player = {renamed.get(k, k) for k in on_any_player}
     check_shrink(previous, targets, playlists, cache_dir, clock, dry_run,
                  kept={e["id"] for e in unreadable_kept})
+    # After the rescan check: a library half-way through a rescan isn't asked song by song.
+    missing_kept, missing_list = keep_missing_favorites(
+        client, previous, targets, server or previous.get("server"), on_any_player, dry_run,
+        skip={e["id"] for e in unreadable_kept})
+    unreadable_kept += missing_kept
+    if missing_list:
+        playlists.append(missing_list)
     if not dry_run and album_cache:      # after the check: a rescan's empty answer isn't kept
         write_json_atomic(album_cache_path, album_cache)
     correct_formats(targets, cache_dir, dry_run)
@@ -208,8 +221,13 @@ def prepare(client, cfg, cache_dir, show=None, convert_fn=convert,
             dry_run=False, disk_usage=shutil.disk_usage, clock=time.time,
             on_player=None, on_batch=None, cpu_count=None, on_progress=None,
             player_kinds=None, plays=None, players_full=False, peak_fn=None,
-            lower_fn="auto", rename_fn=None, genre_fetch=None, probe_fn=probe_audio):
+            lower_fn="auto", rename_fn=None, genre_fetch=None, probe_fn=probe_audio,
+            on_any_player=None):
     """Bring the cache in line with the target. Returns a summary dict.
+
+    on_any_player: song IDs on any player the dock syncs (Record.songs_on_any_player):
+    favorites the server deleted are kept for those (keep_missing_favorites). None (no
+    record) keeps none.
 
     show(screen, *args) draws a progress screen (optional).
     on_player: {song id: {encodings}} for songs confirmed on every player
@@ -243,7 +261,7 @@ def prepare(client, cfg, cache_dir, show=None, convert_fn=convert,
     tmp_dir = os.path.join(cache_dir, "tmp")
 
     run = gather_songs(client, cfg, cache_dir, on_player, plays, player_kinds, clock,
-                       dry_run, rename_fn, genre_fetch, lower_fn)
+                       dry_run, rename_fn, genre_fetch, lower_fn, on_any_player)
     (previous, server, device, targets, sources, playlists, unsplit_artists,
      album_labels, genres, album_types, web_genres, shapes, album_copies,
      unreadable_kept, on_player, plays, lossless, lossless_lists, loud) = (
@@ -664,7 +682,8 @@ def prepare(client, cfg, cache_dir, show=None, convert_fn=convert,
         # Songs of a playlist the server can't read right now: kept on the players as
         # they were (their last plan entries), never removed for it.
         not_ready += [{**{k: v for k, v in e.items() if k != "file"},
-                       "reason": "its playlist can't be read on the server right now",
+                       "reason": e.get("reason") or
+                       "its playlist can't be read on the server right now",
                        "error": False} for e in unreadable_kept]
         return {
             "targets": cfg["sync"]["targets"], "device": device,
@@ -1138,6 +1157,7 @@ def main(argv=None):
         record = Record()
         try:
             on_player = record.songs_on_every_player()
+            on_any_player = record.songs_on_any_player()
             players_full = record.every_player_full()
             player_kinds = record.active_player_kinds()
             plays = record.last_played()
@@ -1147,6 +1167,7 @@ def main(argv=None):
         log.exception("Couldn't read what's on the players (keeping every cached track)")
         on_player, player_kinds, plays = {}, None, {}
         players_full = False
+        on_any_player = None
 
     def ask_for_sync(manifest, batch=False):
         """A docked (ejected) iPod gets new music without being re-plugged by
@@ -1230,6 +1251,7 @@ def main(argv=None):
     try:
         summary = prepare(client, cfg, cache_dir, show=show, dry_run=args.dry_run,
                           on_player=on_player, on_progress=on_progress, player_kinds=player_kinds, plays=plays,
+                          on_any_player=on_any_player,
                           players_full=players_full, rename_fn=rename_in_record,
                           on_batch=lambda m: ask_for_sync(m, batch=True))
     except SubsonicError as e:

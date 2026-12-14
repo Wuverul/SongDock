@@ -71,6 +71,12 @@ callers look it up.
 ### prepare_guards.py: not mistaking a hiccup for a change
 - `keep_unreadable_playlists()`: a playlist the server lists but can't return keeps
   its songs.
+- `settle_flows()`: an Aurral Flow keeps its planned songs until the server's new list
+  has stayed the same for 12 h (8 days if under half the size); `flows.json` remembers
+  since when.
+- `keep_missing_favorites()`: a favorite the server deleted (getSong code 70) stays on
+  the players, in a "Missing from <server>" playlist (`missing_playlist_name`); back on
+  the server, it's favorited again.
 - `check_shrink()`: raises `HeldBack` when the answer looks like a library mid-rescan
   (`shrink.json` remembers since when).
 - `follow_new_ids()`: songs the server gave new IDs keep their cache files and history
@@ -95,8 +101,9 @@ becomes MP3).
 - Embedded covers: `shrink_cover` (to a 600 px JPEG; one too big to decode is
   removed), `max_cover_pixels`, `add_server_cover`, `normalize_cover`.
 - Album covers from the server: `album_art` (fetched once into `cache/covers/`, a
-  few re-checked each run), `album_cover_id`, `cover_file`, `carries_cover`,
-  `embed_cover`.
+  few re-checked each run; `same_picture` / `cover_thumb` keep the old image when the
+  server sends the same picture in another size or crop), `album_cover_id`,
+  `cover_file`, `carries_cover`, `embed_cover`.
 - Run stages: `check_cached_covers`, `put_album_covers`.
 
 ### prepare_cache.py: room and retirement

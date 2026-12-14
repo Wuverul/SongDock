@@ -6,15 +6,22 @@
 #
 # Usage:
 #   scripts/backup_dock.sh [user@pi-address]             one backup now
-#   scripts/backup_dock.sh --install [user@pi-address]   every day at noon (macOS:
-#                                                        launchd; a Mac asleep then
-#                                                        catches up when it wakes)
+#   scripts/backup_dock.sh --install [user@pi-address]   once a day (macOS launchd):
+#                                                        tried every hour until that
+#                                                        day's backup is made, and
+#                                                        only on AC power
 #   scripts/backup_dock.sh --uninstall                   stop the daily backups
 #
 # Set MUSICDOCK_PI=user@pi-address (e.g. in ~/.zshrc) to skip typing it.
 # Backups go to ~/SongDock-backups (SONGDOCK_BACKUPS to change); the newest 30 are
 # kept (SONGDOCK_BACKUP_KEEP). They hold the server password (config.toml): the
 # folder is readable by you only.
+#
+# Scheduled runs (2026-12-14): a closed laptop on battery wakes for a few seconds
+# now and then, launchd started the backup in one of those and the Mac slept again
+# mid-copy (6 failures in 18 days). Now a scheduled run skips on battery, keeps the
+# Mac awake while it copies (caffeinate -s: only holds on AC power), and SSH gives up
+# on a stalled connection in about a minute; the next hour tries again.
 set -euo pipefail
 
 DEST="${SONGDOCK_BACKUPS:-$HOME/SongDock-backups}"
@@ -62,8 +69,9 @@ if [ "$mode" = install ]; then
   <dict>
     <key>SONGDOCK_BACKUPS</key><string>$DEST</string>
     <key>SONGDOCK_BACKUP_KEEP</key><string>$KEEP</string>
+    <key>SONGDOCK_SCHEDULED</key><string>1</string>
   </dict>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StartInterval</key><integer>3600</integer>
   <key>StandardOutPath</key><string>$DEST/backup.log</string>
   <key>StandardErrorPath</key><string>$DEST/backup.log</string>
 </dict>
@@ -71,7 +79,8 @@ if [ "$mode" = install ]; then
 EOF
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PLIST"
-  echo "Daily backups at noon to $DEST (log: $DEST/backup.log). Making one now:"
+  echo "Daily backups to $DEST, tried hourly on AC power (log: $DEST/backup.log)."
+  echo "Making one now:"
   exec /bin/bash "$script" "$PI"
 fi
 
@@ -119,11 +128,30 @@ PY
 
 mkdir -p "$DEST"
 chmod 700 "$DEST"
+on_ac() { pmset -g ps 2>/dev/null | head -1 | grep -q "AC Power"; }
+if [ "${SONGDOCK_SCHEDULED:-}" = 1 ]; then
+  if ls "$DEST"/songdock-"$(date +%Y%m%d)"-*.tar.gz >/dev/null 2>&1; then
+    exit 0                                   # today's is made
+  fi
+  if ! on_ac; then
+    note="$DEST/.on-battery-$(date +%Y%m%d)"
+    if [ ! -e "$note" ]; then                # said once a day, not every hour
+      rm -f "$DEST"/.on-battery-*
+      : > "$note"
+      echo "$(date '+%Y-%m-%d %H:%M:%S') on battery: skipped, tried again each hour on AC power"
+    fi
+    exit 0
+  fi
+fi
+keep_awake() {                               # caffeinate -s holds only on AC power
+  if on_ac; then caffeinate -s "$@"; else "$@"; fi
+}
 name="songdock-$(date +%Y%m%d-%H%M%S).tar.gz"
 tmp="$DEST/.$name.partial"
 trap 'rm -f "$tmp"' EXIT
 echo "$(date '+%Y-%m-%d %H:%M:%S') backing up $PI"
-ssh -o BatchMode=yes -o ConnectTimeout=15 "$PI" python3 - <<< "$REMOTE" > "$tmp"
+keep_awake ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
+  -o ServerAliveCountMax=4 "$PI" python3 - <<< "$REMOTE" > "$tmp"
 tar -tzf "$tmp" | grep -qx "var-lib-musicdock/dock.db" || {
   echo "Backup incomplete (no record in it): not kept" >&2
   exit 1

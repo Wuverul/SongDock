@@ -266,6 +266,36 @@ def normalize_cover(data):
         return None
 
 
+def cover_thumb(data):
+    """A 16x16 colour thumbnail of an image's centre square (768 values), or None."""
+    import io
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        im.draft("RGB", (64, 64))
+        im = im.convert("RGB")
+        w, h = im.size
+        m = min(w, h)
+        im = im.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m))
+        return [v for px in im.resize((16, 16), Image.BILINEAR).getdata() for v in px]
+    except Exception:
+        return None
+
+
+def same_picture(a, b):
+    """Whether two images show the same picture. Aurral sends an album's cover from
+    one source, then another: the same art at 500 or 512 px, cropped and compressed a
+    little differently (2026-12-14: 12 albums went A, B, A, each time rewriting every
+    cached song of the album). Measured on the dock: same art differed by at most 4.5 on
+    average and no thumbnail value by over 24; Monstercat covers that differ only in
+    colour and title had 0.8% or more of values off by over 24."""
+    ta, tb = cover_thumb(a), cover_thumb(b)
+    if not ta or not tb:
+        return False
+    diffs = [abs(x - y) for x, y in zip(ta, tb)]
+    return sum(diffs) / len(diffs) <= 5 and sum(d > 24 for d in diffs) <= 1
+
+
 COVERS_FILE = "covers.json"    # cache/covers.json: what album_art knows (not in the plan,
                                # whose times would change and rewrite it every check)
 
@@ -287,7 +317,7 @@ def album_art(client, songs, known, cache_dir, clock=time.time, dry_run=False):
     stale = sorted(kept, key=lambda c: (kept[c].get("checked", 0), c))
     stale = stale[:max(COVER_REFRESH_EACH_CHECK, math.ceil(len(kept) / COVER_REFRESH_SHARE))]
     new = sorted(ids - kept.keys())
-    changed = 0
+    changed = resent = 0
     for cid in new[:COVER_NEW_PER_CHECK] + stale:
         try:
             data = client.cover_art(cid, size=COVER_MAX)
@@ -298,6 +328,15 @@ def album_art(client, songs, known, cache_dir, clock=time.time, dry_run=False):
             data = None
         jpeg = normalize_cover(data) if data else None
         art = hashlib.sha1(jpeg).hexdigest()[:20] if jpeg else None
+        old = kept.get(cid, {}).get("art")
+        if art and old and art != old:
+            try:
+                with open(os.path.join(covers_dir, old + ".jpg"), "rb") as f:
+                    if same_picture(f.read(), jpeg):
+                        art = old              # the same picture in another size: keep
+                        resent += 1
+            except OSError:
+                pass
         if art and not dry_run:
             path = os.path.join(covers_dir, art + ".jpg")
             if not os.path.exists(path):
@@ -308,6 +347,9 @@ def album_art(client, songs, known, cache_dir, clock=time.time, dry_run=False):
         kept[cid] = {"art": art, "checked": int(clock())}
     if changed:
         log.info("%d album cover(s) changed on the server", changed)
+    if resent:
+        log.info("%d album cover(s) came back as the same picture in another size or "
+                 "crop: kept as they were", resent)
     if not dry_run and os.path.isdir(covers_dir):
         used = {e["art"] + ".jpg" for e in kept.values() if e.get("art")}
         for name in os.listdir(covers_dir):

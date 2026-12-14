@@ -98,6 +98,23 @@ def parse_journal(text):
     return out
 
 
+def since_spec(since):
+    """"7d" / "48h" / "30min" as journalctl reads them ("-7d"): bare, journalctl
+    refused them and the report showed 0 checks (2026-12-14)."""
+    s = since.strip()
+    return "-" + s.replace(" ", "") if re.fullmatch(r"\d+\s*[a-z]+", s) else s
+
+
+def since_problem(since):
+    """journalctl's complaint about a --since it can't read, or None."""
+    try:
+        r = subprocess.run(["journalctl", "--no-pager", "-n", "0", "--since", since],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None                    # no journalctl here (tests, a Mac): not checked
+    return (r.stderr.strip() or "not understood") if r.returncode else None
+
+
 def journal(units, since):
     """[(unix time, message)] for the given units since `since`, oldest first."""
     args = ["journalctl", "--no-pager", "-o", "short-unix", "--since", since]
@@ -480,6 +497,11 @@ def main(argv=None):
                    help="print a report without private details, to paste into a bug "
                         "report (sends nothing)")
     args = p.parse_args(argv)
+    if args.since:
+        args.since = since_spec(args.since)
+        problem = since_problem(args.since)
+        if problem:
+            p.error(f"--since {args.since!r}: {problem}")
     args.since = args.since or ("7 days ago" if args.share else "24 hours ago")
 
     import dock_config

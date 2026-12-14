@@ -934,6 +934,17 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   an Aurral-like fake. Wording is "the server" in logs/screens/guides; Navidrome is
   named only where it's about Navidrome. Placeholder password now "your-password"
   (the old "your-navidrome-password" still refused).
+- **Same picture, other bytes (2026-12-14; `same_picture`):** Aurral sends an album's
+  cover from one source, then another (500 vs 512 px, a slightly different crop and
+  compression); comparing bytes, 12 albums went A, B, A in 2.5 weeks, each time
+  re-embedding every cached song of the album (~0.4 GB a day of SD writes) and swapping
+  the art on the iPod. A refreshed cover now keeps the stored image when a 16x16 RGB
+  thumbnail of the centre square differs by <= 5 on average and <= 1 of its 768 values
+  by over 24 (measured: same art <= 4.5 and 0; Monstercat covers differing only in
+  colour and title 0.8%+ of values; greyscale alone couldn't tell those apart).
+- **ID3 in front of FLAC (2026-12-13):** `sniff_suffix` skips ID3v2 tags (stacked too)
+  before deciding; NOFX - Don't Call Me White (FLAC behind a 193 KB ID3 tag) was cached
+  as raw FLAC named .mp3 and would have reached the iPod as a 0 s track.
 - **Covers go into cached files once (user, 2026-11-26: "make sure this doesn't happen
   repeatedly"):** putting a cover in copies the whole file (the first pass, 759 + 952 + ...
   files over 3+ checks at 400 new covers a check, is ~40 GB of SD writes; one-off).
@@ -944,6 +955,26 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   (not `COVER_EXTENSIONS`, or an error) gets `art_skipped` in the plan and is tried again
   only when its album's cover changes. Tests: `test_covers_go_in_once_and_never_again`
   and the three after it.
+- **Aurral Flows settle before they change (user, 2026-12-14; `settle_flows`):** Aurral
+  rebuilds its Flows each Sunday: emptied around midnight, refilled over ~9 h (2026-12-13);
+  on 2026-12-06 the refill failed and they sat at 0-2 songs for a week (the dock took it
+  as meant: no `listed` count, 3% of the plan). Now a Flow (`"flow": true`) keeps the
+  last plan's `song_ids` until the server's new list has been unchanged for `FLOW_SETTLE`
+  (12 h), or `FLOW_SHRINK_HOLD` (8 days) when it's under half the old size; `cache/
+  flows.json` keeps {playlist: ids, since}. Meanwhile its old songs ride the unreadable
+  path (skipped, files kept, `still=`), and new songs only that Flow wants leave the
+  targets (not fetched yet). The user docks every couple of weeks: a day behind is fine.
+- **Missing favorites (user, 2026-12-14; `keep_missing_favorites`):** the Dec 6 Flow
+  rebuild deleted 6 starred songs (4 rated on the Classic); starring doesn't protect a
+  Flow song on Aurral. A song in the last plan as a favorite ("starred" or "missing"),
+  no longer targeted and on a player (`Record.songs_on_any_player`), is asked with
+  getSong (<= `MISSING_CHECKS` 50 a check, after the rescan guard): code 70 = kept in
+  `skipped` with sources ["missing"] and listed in the dock's playlist "Missing from
+  <server>" (target `missing`, name from the ping's type); still there = the user
+  unstarred it, let go; a network error = kept unlabelled. Back on the server under its
+  ID: starred again (only ever adds); under another ID (same artist + title, length
+  within 2 s, in the targets): the new copy replaces it. The 6 from Dec 6 were seeded by
+  hand into the plan (they had left it before this was built).
 - **Unreadable playlists (user, 2026-11-28: "treat it as unreadable"; `keep_unreadable_
   playlists`):** Aurral after a permissions change let clients browse but not play or
   download (download = HTTP 500, which the dock already treats as "unreachable": batch
@@ -993,7 +1024,10 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   `.tar.gz` over SSH to `~/SongDock-backups` (mode 700, newest 30): config `*.toml`,
   `/var/lib/musicdock/*.json`, cache `*.json`, and the record via SQLite's backup API
   (copied in the Pi's /tmp = RAM). `--install` = launchd agent `com.songdock.backup`,
-  daily at noon (catches up after sleep); it runs a copy in `~/Library/Application
+  hourly (`StartInterval`; user, 2026-12-14: a closed laptop on battery ran it in a
+  short dark wake and slept mid-copy, 6 of 18 days): a scheduled run exits if today's
+  backup exists, skips on battery (logged once a day), copies under `caffeinate -s`
+  (AC only), SSH `ServerAliveInterval` 15 x 4; it runs a copy in `~/Library/Application
   Support/SongDock/` because launchd jobs can't read ~/Documents (TCC: "Operation not
   permitted", exit 126). Shipped in releases. Restore steps in INSTALL.md "Backups".
 - `dock_wifiprefer.py` (2026-10-26, user request, after the dock sat on

@@ -54,6 +54,7 @@ rsync -av --delete \
   --exclude previews --exclude '*.png' \
   --exclude config.toml --exclude '*.local.toml' --exclude .env \
   --exclude cache --exclude tmp --exclude TASKS.md --exclude TASKS-notes.md \
+  --exclude CLAUDE.local.md --exclude .claude --exclude dist \
   ./ "$PI:$REMOTE_DIR/"
 
 echo "== Installing in /opt/songdock (sudo asks for the Pi password)"

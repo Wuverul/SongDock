@@ -32,6 +32,16 @@ class JournalParseTests(unittest.TestCase):
         self.assertEqual(out[2][1], "INFO Target: a: b")      # keeps later colons
 
 
+class SinceTests(unittest.TestCase):
+    def test_short_forms_become_what_journalctl_reads(self):
+        # 2026-12-14: "--since 7d" was refused by journalctl and the report said 0 checks
+        self.assertEqual(dock_report.since_spec("7d"), "-7d")
+        self.assertEqual(dock_report.since_spec("48 h"), "-48h")
+        self.assertEqual(dock_report.since_spec("30min"), "-30min")
+        self.assertEqual(dock_report.since_spec("3 days ago"), "3 days ago")
+        self.assertEqual(dock_report.since_spec("2026-12-08"), "2026-12-08")
+
+
 class PrepareSummaryTests(unittest.TestCase):
     def test_counts_checks_and_changes(self):
         s = dock_report.summarize_prepare([

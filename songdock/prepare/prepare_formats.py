@@ -240,10 +240,23 @@ def format_family(suffix):
 
 
 def sniff_suffix(path):
-    """The format a file's first bytes say it is (flac, mp3, m4a, ogg, wav), or None."""
+    """The format a file's first bytes say it is (flac, mp3, m4a, ogg, wav), or None.
+    An ID3v2 tag in front is skipped (several, if stacked): FLAC files can carry one
+    too (2026-12-13: NOFX - Don't Call Me White, listed as FLAC, was taken for an MP3
+    and would have reached the iPod as FLAC in an .mp3)."""
     try:
         with open(path, "rb") as f:
             head = f.read(64)
+            for _ in range(4):
+                if head[:3] != b"ID3" or len(head) < 10:
+                    break
+                size = (head[6] & 0x7F) << 21 | (head[7] & 0x7F) << 14 | \
+                    (head[8] & 0x7F) << 7 | (head[9] & 0x7F)
+                f.seek(f.tell() - len(head) + 10 + size + (10 if head[5] & 0x10 else 0))
+                after = f.read(64)
+                if not after:
+                    return "mp3"               # a tag and nothing after: as before
+                head = after
     except OSError:
         return None
     if head[:4] == b"fLaC":

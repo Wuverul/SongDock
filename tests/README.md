@@ -30,6 +30,7 @@ or through `scripts/test_pygpod.sh` they all run. `scripts/deploy.sh` and
 | `test_dock_prepare.py` | the prepare job: targets, formats, cache limits, grace period, covers, loudness, batches, the plan |
 | `test_new_ids.py` | songs the server re-numbers are followed, not fetched again |
 | `test_rescan_guard.py` | a server mid-rescan doesn't empty the iPod; an unreadable playlist is kept |
+| `test_flows_and_missing.py` | an Aurral Flow waits until its rebuild settles; a favorite the server deleted stays, in "Missing from <server>" |
 | `test_server_types.py` | the whole prepare job against a Navidrome-like and an Aurral-like server |
 | `test_pending.py` | DOCK READY's "next sync" counts |
 | `test_dock_sync.py` | the sync job's order and safety rules (SYNCING first, read-only until opted in, failures) |
