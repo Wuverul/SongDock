@@ -1164,7 +1164,11 @@ acceptable; a normal sync over ~50 GB is unlikely but must work.
   record knows (DB saved), in the encoding the plan wants (an older one
   needs the new file to be replaced), largest first. Eviction happens only
   to make room for a song a player lacks, never for another held one (no
-  churn). Held songs without a cache file are listed in the manifest's
+  churn). **A dropped song stays dropped (2026-12-18):** a held song the last plan
+  listed in `on_player` isn't fetched back when room frees up (it was: the same
+  ALACs downloaded and converted up to 6 times a week, ~5.6 GB of SD writes); it
+  returns only if a player lacks it. So the cache no longer refills to a raised
+  `max_cache_gb` with songs it once dropped. Held songs without a cache file are listed in the manifest's
   `on_player` (full entries, no `file`): `targeted_ids` keeps them on the
   player and `apply_plan` still applies name/genre fixes to them. A reset
   or newly added player holds nothing, so nothing is evicted until it's

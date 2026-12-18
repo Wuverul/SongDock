@@ -1235,6 +1235,27 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(server.downloads, ["c"])
         self.assertEqual(seen, [1])
 
+    def test_a_dropped_track_isnt_fetched_back_when_room_frees_up(self):
+        # 2026-12-18: dropped for a new song, fetched back when room freed up, dropped
+        # again for the next one: the same files rewritten on the SD card all week.
+        self.cached("a.mp3", 6000)
+        self.cached("b.mp3", 5000)
+        server = FakeServer(songs=[song("a"), song("b"), song("c", size=1500)])
+        held = {"a": {"mp3 v0"}, "b": {"mp3 v0"}}
+        self.run_prepare(server, cfg=config(max_gb=self.SMALL), on_player=held)
+        self.assertEqual(self.files(), ["b.mp3", "c.mp3"])            # a dropped
+        server.songs = [song("a"), song("b")]                          # c leaves: room
+        cfg = config(max_gb=self.SMALL)
+        cfg["sync"]["removal_grace_days"] = 0
+        summary = self.run_prepare(server, cfg=cfg, on_player=held)
+        self.assertEqual(server.downloads, ["c"])                      # a not again
+        self.assertEqual(self.files(), ["b.mp3"])
+        self.assertEqual([t["id"] for t in self.manifest()["on_player"]], ["a"])
+        self.assertEqual(summary["ready"], 2)
+        # A player that lacks it gets it back.
+        self.run_prepare(server, cfg=cfg, on_player={"b": {"mp3 v0"}})
+        self.assertEqual(server.downloads, ["c", "a"])
+
     def test_held_tracks_are_still_cached_while_there_is_room(self):
         server = FakeServer(songs=[song("a")])
         self.run_prepare(server, on_player={"a": {"mp3 v0"}})

@@ -415,6 +415,18 @@ def prepare(client, cfg, cache_dir, show=None, convert_fn=convert,
     held = {name for name, t in wanted.items()
             if on_player.get(t["id"]) and on_player[t["id"]] <= {None, current_label(t)}
             and (not lower_fn or not checked_for_clipping(name, t) or t["id"] in peaks)}
+    # A held song the last plan already had without a cache file (dropped to make
+    # room for a song a player lacked) stays uncached: fetching it back whenever
+    # room freed up, only for the next new song to drop it again, rewrote the same
+    # files on the SD card over and over (2026-12-18: a 50 MB FLAC made into an ALAC
+    # 6 times in a week; 138 such downloads, 5.6 GB). It returns if a player lacks it.
+    was_uncached = {e.get("id") for e in previous.get("on_player", [])}
+    refetch = [n for n, t in missing
+               if n in held and n not in existing and t["id"] in was_uncached]
+    if refetch:
+        log.info("%d tracks dropped from the cache earlier stay uncached (on the players)",
+                 len(refetch))
+        missing = [(n, t) for n, t in missing if n not in set(refetch)]
     missing.sort(key=lambda nt: (nt[0] in held, not any(
         s.startswith("playlist:") for s in sources.get(nt[1]["id"], []))))
 

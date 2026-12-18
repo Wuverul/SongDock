@@ -11,6 +11,7 @@
 - **About 190 more styles in the built-in list**, each under the category it belongs to (following MusicBrainz's genre families), for tags that don't contain their category's name: phonk and crunk (Hip-Hop), jump up and halftime (DnB), hardstyle, psytrance, vaporwave and amapiano (Electronic), britpop and krautrock (Rock), mariachi and sertanejo (Latin), highlife and klezmer (World), and so on. No new categories.
 
 - **Fix: a big sync of new songs failed with "Out of space"** on an iPod with plenty of room. Each new cover waits in a temporary file until the iPod's database is saved, and that file was in the Pi's `/tmp`, which is only about 200 MB of memory: hundreds of singles, each with its own cover, filled it. Those files now go on the SD card.
+- **Fix: a full cache wore the SD card for nothing.** When the cache was full, the dock dropped its copy of a song already on the iPod to make room for a new one, then downloaded and converted that song again as soon as a little room freed up, and dropped it again for the next new song. On the developer's dock the same large lossless songs went round up to 6 times a week (about 5.6 GB of extra writes). A song dropped from the cache now stays out until a player is missing it.
 
 ## 0.8.1
 
