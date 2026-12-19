@@ -744,7 +744,7 @@ user from the prepare unit's `User=`. `tests/test_layout.py` checks no service r
   and a failed sync keeps the player's ArtworkDB (`restore_backup`).
 - **pygpod on the Pi** lives in a venv: `/opt/songdock/venv`, root's (until 2026-11-02 `~/musicdock/venv`; created with
   `--system-site-packages` to use apt's Pillow/gpiozero; `pip install
-  pygpod==0.0.6 mutagen==1.47.0`). Raspberry Pi OS blocks system-wide pip.
+  pygpod==0.0.6 mutagen==1.47.0`; mutagen 1.48.1 since 2026-12-18). Raspberry Pi OS blocks system-wide pip.
 - **pygpod benchmark on the Pi Zero W (2026-10-16):** 82 tracks (810 MB) added
   to a fake iPod folder (`~/musicdock/bench-ipod`, SD to SD) in 18.2 min,
   13.3 s/track avg; ~6-8 s for tracks with <=1200px covers. Save and reopen
